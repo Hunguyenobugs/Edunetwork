@@ -1,0 +1,62 @@
+# CHU Y: File docker-compose.yml nay CHI DUOC SU DUNG CHO MOI TRUONG PHAT TRIEN (LOCAL DEV).
+# KHONG SU DUNG CHO MOI TRUONG PRODUCTION TREN RENDER / SUPABASE.
+# O Production:
+# - Backend chay tren Render Web Service (Docker runtime).
+# - Frontend chay tren Render Static Site (Publish directory = .).
+# - Database & Storage su dung Supabase PostgreSQL & Supabase Storage.
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: edunetwork-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: edunetwork_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password_local
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: edunetwork-server
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/edunetwork_db?sslmode=disable
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres_password_local
+      JWT_SECRET: super_secret_jwt_key_example_min_32_characters_random_12345
+      JWT_ACCESS_TTL_MINUTES: 15
+      JWT_REFRESH_TTL_DAYS: 7
+      APP_FRONTEND_URL: http://localhost:3000
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: dummy_service_role_key_for_local_dev
+      SUPABASE_BUCKET: app-files
+      EMAIL_PROVIDER: logging
+      EMAIL_API_KEY: dummy_key
+      EMAIL_FROM: noreply@example.com
+    ports:
+      - "8080:8080"
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: edunetwork-client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "3000:80"
+
+volumes:
+  postgres_data:

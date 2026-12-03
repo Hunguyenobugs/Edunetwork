@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng điều khiển - EDUNETWORK</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title" id="welcome-text">Xin chào!</h1>
+                <p class="page-subtitle" id="user-role-badge">Đang tải thông tin tài khoản...</p>
+            </div>
+        </div>
+
+        <!-- KPI SUMMARY (REAL BACKEND DATA) -->
+        <section id="kpi-grid" class="grid grid-cols-4" style="margin-bottom: 1.5rem;">
+            <div class="stat-card">
+                <div class="skeleton skeleton-line" style="width: 55%;"></div>
+                <div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div>
+            </div>
+            <div class="stat-card">
+                <div class="skeleton skeleton-line" style="width: 55%;"></div>
+                <div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div>
+            </div>
+            <div class="stat-card">
+                <div class="skeleton skeleton-line" style="width: 55%;"></div>
+                <div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div>
+            </div>
+            <div class="stat-card">
+                <div class="skeleton skeleton-line" style="width: 55%;"></div>
+                <div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div>
+            </div>
+        </section>
+
+        <!-- LỚP HỌC -->
+        <div class="card" style="margin-bottom: 1.5rem;">
+            <div class="card-header">
+                <h2 class="card-title">Lớp học của bạn</h2>
+                <a href="/pages/classes.html" class="btn btn-secondary btn-sm">Xem tất cả</a>
+            </div>
+            <div id="classes-list">
+                <div class="skeleton skeleton-line" style="width: 100%; height: 54px;"></div>
+                <div class="skeleton skeleton-line" style="width: 100%; height: 54px;"></div>
+            </div>
+        </div>
+
+        <!-- HOẠT ĐỘNG SẮP TỚI / CẦN XỬ LÝ -->
+        <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+                <h2 class="card-title" id="tasks-section-title">Công việc cần chú ý</h2>
+            </div>
+            <div id="upcoming-tasks-list">
+                <div class="skeleton skeleton-line" style="width: 80%;"></div>
+                <div class="skeleton skeleton-line" style="width: 65%;"></div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { listClasses } from "../js/api/class.js";
+        import { listAssignmentsByClass } from "../js/api/assignment.js";
+        import { listExamsByClass } from "../js/api/exam.js";
+        import { httpClient } from "../js/api/client.js";
+        import { formatDateTime } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+
+        let currentUser = null;
+        let isTeacherUser = false;
+        let isLoadingDashboard = false;
+        let pendingRefresh = false;
+        let refreshDebounceTimer = null;
+        let autoRefreshTimer = null;
+
+        async function init() {
+            currentUser = await requireAuth();
+            if (!currentUser) return;
+            if (currentUser.role === "ADMIN") {
+                window.location.replace("/pages/admin.html");
+                return;
+            }
+
+            renderNavbar("dashboard", {
+                breadcrumbs: [{ label: "Edunetwork" }, { label: "Bảng điều khiển" }]
+            });
+
+            isTeacherUser = currentUser.role === "TEACHER" || currentUser.role === "ADMIN";
+            const roleName = currentUser.role === "ADMIN" ? "Quản trị viên" : (currentUser.role === "TEACHER" ? "Giáo viên" : "Học sinh");
+            document.getElementById("welcome-text").textContent = `Xin chào, ${currentUser.fullName}`;
+            document.getElementById("user-role-badge").textContent = `Vai trò: ${roleName} · Tổng quan hoạt động học tập và giảng dạy`;
+
+            if (isTeacherUser) {
+                document.getElementById("tasks-section-title").textContent = "Các bài tập chưa chấm";
+            } else {
+                document.getElementById("tasks-section-title").textContent = "Bài tập chưa nộp & Kỳ thi sắp tới";
+            }
+
+            await loadDashboardData(isTeacherUser);
+            setupAutoRefresh();
+        }
+
+        function scheduleDashboardRefresh(delayMs = 250) {
+            if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer);
+            refreshDebounceTimer = setTimeout(() => {
+                refreshDebounceTimer = null;
+                loadDashboardData(isTeacherUser, { silent: true });
+            }, delayMs);
+        }
+
+        function setupAutoRefresh() {
+            window.addEventListener("edunetwork:notification", () => scheduleDashboardRefresh(250));
+            window.addEventListener("edunetwork:message", () => scheduleDashboardRefresh(250));
+            window.addEventListener("edunetwork:ws-resync", () => scheduleDashboardRefresh(250));
+
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    scheduleDashboardRefresh(100);
+                }
+            });
+
+            window.addEventListener("focus", () => {
+                scheduleDashboardRefresh(150);
+            });
+
+            window.addEventListener("pageshow", (event) => {
+                if (event.persisted) {
+                    scheduleDashboardRefresh(50);
+                }
+            });
+
+            autoRefreshTimer = setInterval(() => {
+                if (document.visibilityState === "visible") {
+                    loadDashboardData(isTeacherUser, { silent: true });
+                }
+            }, 15000);
+
+            window.addEventListener("beforeunload", () => {
+                if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+                if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer);
+            });
+        }
+
+        async function loadDashboardData(isTeacher, { silent = false } = {}) {
+            if (isLoadingDashboard) {
+                pendingRefresh = true;
+                return;
+            }
+            isLoadingDashboard = true;
+
+            const classesContainer = document.getElementById("classes-list");
+            const kpiGrid = document.getElementById("kpi-grid");
+            const tasksContainer = document.getElementById("upcoming-tasks-list");
+
+            try {
+                const classes = await listClasses();
+                renderClassesList(classes, classesContainer, isTeacher);
+
+                const sampleClasses = classes.slice(0, 8);
+                const [assignLists, examLists, unreadChatRes] = await Promise.all([
+                    Promise.all(sampleClasses.map(c => listAssignmentsByClass(c.id).then(items => items.map(a => ({ ...a, className: c.name, classId: c.id }))).catch(() => []))),
+                    Promise.all(sampleClasses.map(c => listExamsByClass(c.id).then(items => items.map(e => ({ ...e, className: c.name, classId: c.id }))).catch(() => []))),
+                    httpClient("/api/chat/unread-count").catch(() => ({ unreadCount: 0 }))
+                ]);
+
+                const unreadMessagesCount = unreadChatRes?.unreadCount || 0;
+                const allAssignments = assignLists.flat();
+                const allExams = examLists.flat();
+                const now = Date.now();
+
+                if (isTeacher) {
+                    kpiGrid.className = "grid grid-cols-3";
+                    const totalUngraded = allAssignments.reduce((sum, a) => sum + (a.unGradedSubmissions || 0), 0);
+
+                    kpiGrid.innerHTML = `
+                        ${renderStatCard("Tổng số lớp học", classes.length, "Đang phụ trách", "classes")}
+                        ${renderStatCard("Số bài chưa chấm", totalUngraded, "Bài nộp chờ chấm", "grading")}
+                        ${renderStatCard("Tin nhắn đang chờ", unreadMessagesCount, "Tin nhắn chưa đọc", "messages")}
+                    `;
+
+                    // Only display assignments that have un-graded submissions
+                    const ungradedAssignments = allAssignments.filter(a => (a.unGradedSubmissions || 0) > 0);
+                    const teacherTasks = ungradedAssignments.map(a => ({
+                        type: "assignment",
+                        title: a.title,
+                        meta: `${a.className} · Còn ${a.unGradedSubmissions} bài chưa chấm (Đã nộp: ${a.totalSubmissions || 0})`,
+                        href: `/pages/grading.html?assignmentId=${a.id}`,
+                        actionLabel: "Chấm điểm"
+                    }));
+
+                    renderTasksList(teacherTasks, tasksContainer, "Tuyệt vời! Hiện không có bài tập nào chưa chấm.");
+                } else {
+                    kpiGrid.className = "grid grid-cols-4";
+                    const pendingAssignments = allAssignments.filter(a => !a.submittedByMe);
+                    const upcomingExams = allExams.filter(e => e.attemptStatus !== "SUBMITTED" && e.attemptStatus !== "AUTO_SUBMITTED_TIMEOUT" && e.attemptStatus !== "AUTO_SUBMITTED_VIOLATION" && new Date(e.endTime).getTime() >= now);
+
+                    kpiGrid.innerHTML = `
+                        ${renderStatCard("Lớp đã tham gia", classes.length, "Đang theo học", "classes")}
+                        ${renderStatCard("Bài tập chưa nộp", pendingAssignments.length, `Trên ${allAssignments.length} bài tập`, "assignments")}
+                        ${renderStatCard("Kỳ thi cần làm", upcomingExams.length, "Đang trong thời gian thi", "exams")}
+                        ${renderStatCard("Tin nhắn đang chờ", unreadMessagesCount, "Tin nhắn chưa đọc", "messages")}
+                    `;
+
+                    const studentTasks = [
+                        ...upcomingExams.slice(0, 4).map(e => ({
+                            type: "exam",
+                            title: e.title,
+                            meta: `${e.className} · ${e.durationMinutes} phút · Hạn: ${formatDateTime(e.endTime)}`,
+                            href: `/pages/exam-take.html?id=${e.id}&classId=${e.classId}`,
+                            actionLabel: "Vào thi"
+                        })),
+                        ...pendingAssignments.slice(0, 4).map(a => ({
+                            type: "assignment",
+                            title: a.title,
+                            meta: `${a.className} · Hạn nộp: ${formatDateTime(a.endTime)}`,
+                            href: `/pages/assignment-detail.html?id=${a.id}`,
+                            actionLabel: "Nộp bài"
+                        }))
+                    ];
+                    renderTasksList(studentTasks, tasksContainer, "Bạn đã hoàn thành tất cả bài tập và kỳ thi hiện tại.");
+                }
+            } catch (err) {
+                if (!silent) {
+                    classesContainer.innerHTML = `<div class="alert alert-danger">Lỗi tải danh sách lớp: ${escapeHtml(err.message)}</div>`;
+                    kpiGrid.innerHTML = "";
+                    tasksContainer.innerHTML = `<p style="color: var(--text-muted);">Không thể tải dữ liệu công việc.</p>`;
+                }
+            } finally {
+                isLoadingDashboard = false;
+                if (pendingRefresh) {
+                    pendingRefresh = false;
+                    scheduleDashboardRefresh(200);
+                }
+            }
+        }
+
+        function renderStatCard(label, value, meta, iconName) {
+            return `
+                <div class="stat-card">
+                    <div class="stat-card-top">
+                        <span>${escapeHtml(label)}</span>
+                        <span class="stat-icon">${icon(iconName)}</span>
+                    </div>
+                    <div class="stat-value">${escapeHtml(String(value))}</div>
+                    <div class="stat-meta">${escapeHtml(meta)}</div>
+                </div>
+            `;
+        }
+
+        function renderClassesList(classes, container, isTeacher) {
+            if (classes.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding: 2rem 1rem;">
+                        <div class="empty-state-icon">${icon("classes")}</div>
+                        <div class="empty-state-title">Chưa có lớp học nào</div>
+                        <div class="empty-state-desc">${isTeacher ? "Tạo lớp học đầu tiên để bắt đầu giao bài và tổ chức thi." : "Nhập mã lớp hoặc quét mã QR để tham gia lớp học."}</div>
+                        <a href="${isTeacher ? "/pages/classes.html" : "/pages/join.html"}" class="btn btn-primary btn-sm">${isTeacher ? "Tạo lớp học" : "Tham gia lớp"}</a>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `<div style="display: flex; flex-direction: column; gap: 0.75rem;">` + classes.slice(0, 5).map(c => `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);">
+                    <div style="min-width: 0;">
+                        <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)}</div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <span style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                Mã lớp: <code style="font-family: var(--font-mono); font-weight: 600; color: var(--primary-dark);">${escapeHtml(c.code)}</code>
+                                <button type="button" class="btn-icon btn-sm js-btn-copy-code" data-code="${escapeHtml(c.code)}" title="Sao chép mã lớp" style="width: 22px; height: 22px; padding: 2px;">${icon("copy")}</button>
+                            </span>
+                            <span>·</span>
+                            <span>Sĩ số: <span class="tabular-nums">${c.studentCount}</span></span>
+                        </div>
+                    </div>
+                    <a href="/pages/class-detail.html?id=${c.id}" class="btn btn-secondary btn-sm">Vào lớp</a>
+                </div>
+            `).join("") + `</div>`;
+
+            container.querySelectorAll(".js-btn-copy-code").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const code = btn.dataset.code;
+                    navigator.clipboard.writeText(code).then(() => {
+                        showToast("Đã sao chép mã lớp: " + code, "success");
+                    }).catch(() => {
+                        showToast("Không thể sao chép", "error");
+                    });
+                });
+            });
+        }
+
+        function renderTasksList(items, container, emptyMessage) {
+            if (items.length === 0) {
+                container.innerHTML = `<p style="color: var(--text-muted); padding: 0.75rem 0;">${escapeHtml(emptyMessage)}</p>`;
+                return;
+            }
+
+            container.innerHTML = `<div style="display: flex; flex-direction: column; gap: 0.7rem;">` + items.map(item => `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius);">
+                    <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+                        <span class="stat-icon">${icon(item.type === "exam" ? "exams" : "assignments")}</span>
+                        <div style="min-width: 0;">
+                            <div style="font-weight: 600; font-size: 0.925rem; color: var(--text-main);">${escapeHtml(item.title)}</div>
+                            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem;">${escapeHtml(item.meta)}</div>
+                        </div>
+                    </div>
+                    <a href="${item.href}" class="btn btn-secondary btn-sm">${escapeHtml(item.actionLabel)}</a>
+                </div>
+            `).join("") + `</div>`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
