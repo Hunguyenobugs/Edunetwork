@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giao bài tập mới - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Giao bài tập cho lớp học</h1>
+                <p class="page-subtitle">Thiết lập đề bài, thời hạn nộp và đính kèm tài liệu học tập</p>
+            </div>
+            <div class="page-actions">
+                <a id="btn-back" href="#" class="btn btn-secondary btn-sm">Quay lại lớp học</a>
+            </div>
+        </div>
+
+        <div class="card" style="max-width: 740px; margin: 0 auto;">
+            <div id="alert-box" style="display: none;" class="alert alert-danger" role="alert"></div>
+
+            <form id="assignment-form">
+                <div class="form-group">
+                    <label class="form-label" for="assignTitle">Tiêu đề bài tập</label>
+                    <input type="text" id="assignTitle" class="form-control" required placeholder="Ví dụ: Bài tập 01 - Lập trình TCP Socket">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="assignDesc">Mô tả yêu cầu bài tập</label>
+                    <textarea id="assignDesc" class="form-control" rows="5" placeholder="Chi tiết yêu cầu, định dạng nộp bài, hướng dẫn thực hiện"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="assignFile">Đính kèm tệp đề bài (PDF, DOCX, ZIP...)</label>
+                    <input type="file" id="assignFile" class="form-control" accept=".pdf,.docx,.doc,.zip,.rar,.txt">
+                    <span class="form-text">Dung lượng tệp tối đa 25MB.</span>
+                </div>
+
+                <div class="grid grid-cols-2">
+                    <div class="form-group">
+                        <label class="form-label" for="startTime">Thời gian bắt đầu</label>
+                        <input type="datetime-local" id="startTime" class="form-control" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="endTime">Hạn nộp bài</label>
+                        <input type="datetime-local" id="endTime" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 0.5rem;">
+                    <label style="display: flex; align-items: center; gap: 0.65rem; cursor: pointer;">
+                        <input type="checkbox" id="allowLate" checked style="width: 16px; height: 16px; accent-color: var(--primary);">
+                        <span style="font-size: 0.9rem; color: var(--text-main);">Cho phép học sinh nộp trễ sau thời hạn (hệ thống tự gắn thẻ Nộp trễ)</span>
+                    </label>
+                </div>
+
+                <div style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem; display: flex; justify-content: flex-end; gap: 0.65rem;">
+                    <button type="submit" id="btn-submit" class="btn btn-primary btn-lg">Xác nhận giao bài tập</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { createAssignment, uploadAssignmentFile } from "../js/api/assignment.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+
+        let currentUser = null;
+        const urlParams = new URLSearchParams(window.location.search);
+        const classId = urlParams.get("classId");
+
+        document.getElementById("btn-back").innerHTML = `${icon("arrowLeft")}<span>Quay lại lớp học</span>`;
+
+        if (!classId) {
+            window.location.href = "/pages/classes.html";
+        }
+
+        async function init() {
+            currentUser = await requireAuth(["TEACHER", "ADMIN"]);
+            if (!currentUser) return;
+            renderNavbar("assignments", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: "Lớp học", href: `/pages/class-detail.html?id=${classId}` },
+                    { label: "Giao bài tập" }
+                ]
+            });
+
+            document.getElementById("btn-back").href = `/pages/class-detail.html?id=${classId}`;
+
+            const now = new Date();
+            const future = new Date(now.getTime() + 14 * 24 * 3600 * 1000);
+            document.getElementById("startTime").value = toDatetimeLocal(now);
+            document.getElementById("endTime").value = toDatetimeLocal(future);
+
+            document.getElementById("assignment-form").addEventListener("submit", handleSubmit);
+        }
+
+        async function handleSubmit(e) {
+            e.preventDefault();
+            const btn = document.getElementById("btn-submit");
+            const alertBox = document.getElementById("alert-box");
+            alertBox.style.display = "none";
+            btn.disabled = true;
+            btn.textContent = "Đang xử lý...";
+
+            const fileInput = document.getElementById("assignFile");
+            let attachmentFileId = null;
+
+            if (fileInput.files.length > 0) {
+                try {
+                    const uploaded = await uploadAssignmentFile(fileInput.files[0], "assignments");
+                    attachmentFileId = uploaded.id;
+                } catch (err) {
+                    alertBox.textContent = "Lỗi tải lên tệp đề bài: " + err.message;
+                    alertBox.style.display = "flex";
+                    btn.disabled = false;
+                    btn.textContent = "Xác nhận giao bài tập";
+                    return;
+                }
+            }
+
+            const payload = {
+                classId: parseInt(classId, 10),
+                title: document.getElementById("assignTitle").value.trim(),
+                description: document.getElementById("assignDesc").value.trim(),
+                attachmentFileId: attachmentFileId,
+                startTime: new Date(document.getElementById("startTime").value).toISOString(),
+                endTime: new Date(document.getElementById("endTime").value).toISOString(),
+                allowLateSubmission: document.getElementById("allowLate").checked
+            };
+
+            try {
+                await createAssignment(payload);
+                showToast("Giao bài tập thành công!", "success");
+                setTimeout(() => {
+                    window.location.href = `/pages/class-detail.html?id=${classId}`;
+                }, 1200);
+            } catch (err) {
+                alertBox.textContent = err.message || "Không thể tạo bài tập mới";
+                alertBox.style.display = "flex";
+                btn.disabled = false;
+                btn.textContent = "Xác nhận giao bài tập";
+            }
+        }
+
+        function toDatetimeLocal(d) {
+            const pad = (n) => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        init();
+    </script>
+</body>
+</html>

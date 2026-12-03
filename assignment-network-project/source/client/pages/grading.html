@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chấm điểm bài tập - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Chấm điểm và đánh giá bài tập</h1>
+                <p class="page-subtitle" id="assign-name">Danh sách bài nộp của học sinh</p>
+            </div>
+            <div class="page-actions">
+                <a id="btn-back" href="#" class="btn btn-secondary btn-sm">Quay lại</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 2px solid var(--border); padding: 0 0.5rem;">
+                <button type="button" class="tab-btn" id="tab-submitted" style="padding: 0.6rem 1.2rem; border: none; background: transparent; font-weight: 700; cursor: pointer; border-bottom: 2px solid var(--primary); margin-bottom: -2px; color: var(--primary); font-size: 0.95rem;">
+                    Đã nộp bài (<span id="count-submitted">0</span>)
+                </button>
+                <button type="button" class="tab-btn" id="tab-unsubmitted" style="padding: 0.6rem 1.2rem; border: none; background: transparent; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; color: var(--text-muted); font-size: 0.95rem;">
+                    Chưa nộp bài (<span id="count-unsubmitted">0</span>)
+                </button>
+            </div>
+
+            <div class="card-header">
+                <h2 class="card-title" id="table-heading">Danh sách bài đã nộp</h2>
+                <div class="search-box" style="min-width: 240px;">
+                    <span id="search-icon" style="display: contents;"></span>
+                    <input type="search" id="search-submissions" class="form-control" placeholder="Tìm tên hoặc email học sinh..." style="min-height: 34px; font-size: 0.85rem;">
+                </div>
+            </div>
+
+            <div class="table-responsive" id="submitted-table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Học sinh</th>
+                            <th>Email</th>
+                            <th>Thời gian nộp</th>
+                            <th>Trạng thái</th>
+                            <th>Tệp bài làm</th>
+                            <th>Điểm số</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="submissions-tbody">
+                        <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">Đang tải danh sách bài nộp...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-responsive" id="unsubmitted-table-wrap" style="display: none;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Học sinh</th>
+                            <th>Email</th>
+                            <th>Ngày tham gia lớp</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="unsubmitted-tbody">
+                        <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">Đang tải danh sách...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- MODAL CHẤM ĐIỂM -->
+        <div id="grade-modal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true">
+            <div class="modal-content" style="max-width: 560px;">
+                <div class="card-header">
+                    <h3 class="card-title" id="modal-student-name">Chấm điểm cho học sinh</h3>
+                    <button type="button" id="btn-x-grade-modal" class="btn-icon" aria-label="Đóng"></button>
+                </div>
+
+                <form id="grade-form">
+                    <input type="hidden" id="modal-submission-id">
+
+                    <div class="form-group">
+                        <label class="form-label" for="gradeScore">Điểm số (thang điểm 10.00)</label>
+                        <input type="number" id="gradeScore" class="form-control" required min="0" max="10" step="0.25" placeholder="Ví dụ: 8.5">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="gradeFeedback">Nhận xét của giáo viên</label>
+                        <textarea id="gradeFeedback" class="form-control" rows="3" placeholder="Ghi chú nhận xét chi tiết về bài làm"></textarea>
+                    </div>
+
+                    <div id="history-box" style="margin-top: 1.25rem; display: none;">
+                        <h4 style="font-size: 0.875rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">Lịch sử sửa điểm</h4>
+                        <div id="history-list" style="font-size: 0.8rem; display: flex; flex-direction: column; gap: 0.45rem; max-height: 150px; overflow-y: auto;"></div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" id="btn-close-grade-modal" class="btn btn-secondary">Hủy bỏ</button>
+                        <button type="submit" id="btn-save-grade" class="btn btn-primary">Lưu điểm số</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { getSubmissions, gradeSubmission, getAssignmentDetail } from "../js/api/assignment.js";
+        import { getClassDetail } from "../js/api/class.js";
+        import { formatDateTime } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { openFilePreviewModal, getFileDownloadUrl } from "../js/utils/file-preview.js";
+        import { icon } from "../js/utils/icons.js";
+        import { registerLiveSync } from "../js/utils/live-sync.js";
+
+        let currentUser = null;
+        let submissionsList = [];
+        let allStudentsInClass = [];
+        let unsubmittedStudents = [];
+
+        document.getElementById("btn-back").innerHTML = `${icon("arrowLeft")}<span>Quay lại</span>`;
+        document.getElementById("search-icon").innerHTML = icon("search");
+        document.getElementById("btn-x-grade-modal").innerHTML = icon("x");
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const assignmentId = urlParams.get("assignmentId");
+
+        if (!assignmentId) {
+            window.location.href = "/pages/classes.html";
+        }
+
+        async function init() {
+            currentUser = await requireAuth(["TEACHER", "ADMIN"]);
+            if (!currentUser) return;
+            renderNavbar("grading", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: "Bài tập", href: `/pages/assignment-detail.html?id=${assignmentId}` },
+                    { label: "Chấm điểm" }
+                ]
+            });
+
+            document.getElementById("btn-back").href = `/pages/assignment-detail.html?id=${assignmentId}`;
+
+            try {
+                const detail = await getAssignmentDetail(assignmentId);
+                document.getElementById("assign-name").textContent = `Bài tập: ${detail.title}`;
+                if (detail.classId) {
+                    try {
+                        const classDetail = await getClassDetail(detail.classId);
+                        allStudentsInClass = classDetail.students || [];
+                    } catch (e) {
+                        console.error("Failed to load class detail", e);
+                    }
+                }
+            } catch (e) {}
+
+            setupTabs();
+            document.getElementById("search-submissions").addEventListener("input", () => {
+                renderSubmissionsTable();
+                renderUnsubmittedTable();
+            });
+
+            await loadSubmissions();
+            setupModal();
+            registerLiveSync(() => loadSubmissions(true), { intervalMs: 12000 });
+        }
+
+        function setupTabs() {
+            const tabSub = document.getElementById("tab-submitted");
+            const tabUnsub = document.getElementById("tab-unsubmitted");
+            const subWrap = document.getElementById("submitted-table-wrap");
+            const unsubWrap = document.getElementById("unsubmitted-table-wrap");
+            const heading = document.getElementById("table-heading");
+
+            tabSub.addEventListener("click", () => {
+                tabSub.style.borderBottomColor = "var(--primary)";
+                tabSub.style.color = "var(--primary)";
+                tabUnsub.style.borderBottomColor = "transparent";
+                tabUnsub.style.color = "var(--text-muted)";
+                subWrap.style.display = "block";
+                unsubWrap.style.display = "none";
+                heading.textContent = "Danh sách bài đã nộp";
+            });
+
+            tabUnsub.addEventListener("click", () => {
+                tabUnsub.style.borderBottomColor = "var(--primary)";
+                tabUnsub.style.color = "var(--primary)";
+                tabSub.style.borderBottomColor = "transparent";
+                tabSub.style.color = "var(--text-muted)";
+                subWrap.style.display = "none";
+                unsubWrap.style.display = "block";
+                heading.textContent = "Danh sách học sinh chưa nộp bài";
+            });
+        }
+
+        async function loadSubmissions(silent = false) {
+            const tbody = document.getElementById("submissions-tbody");
+            try {
+                submissionsList = await getSubmissions(assignmentId);
+                const submittedStudentIds = new Set(submissionsList.map(s => s.studentId));
+                unsubmittedStudents = allStudentsInClass.filter(s => !submittedStudentIds.has(s.id));
+
+                document.getElementById("count-submitted").textContent = submissionsList.length;
+                document.getElementById("count-unsubmitted").textContent = unsubmittedStudents.length;
+
+                renderSubmissionsTable();
+                renderUnsubmittedTable();
+            } catch (err) {
+                if (!silent) {
+                    tbody.innerHTML = `<tr><td colspan="8" style="color: var(--danger); text-align: center;">Lỗi: ${escapeHtml(err.message)}</td></tr>`;
+                }
+            }
+        }
+
+        function renderUnsubmittedTable() {
+            const tbody = document.getElementById("unsubmitted-tbody");
+            const keyword = document.getElementById("search-submissions").value.trim().toLowerCase();
+            const filtered = unsubmittedStudents.filter(s => !keyword || s.fullName.toLowerCase().includes(keyword) || s.email.toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 3rem 1rem;">${unsubmittedStudents.length === 0 ? "Tất cả học sinh trong lớp đã nộp bài!" : "Không tìm thấy học sinh phù hợp."}</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((s, idx) => `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td><strong>${escapeHtml(s.fullName)}</strong></td>
+                    <td>${escapeHtml(s.email)}</td>
+                    <td>${s.joinedAt ? formatDateTime(s.joinedAt) : "-"}</td>
+                    <td><span class="badge badge-warning">Chưa nộp bài</span></td>
+                </tr>
+            `).join("");
+        }
+
+        function renderSubmissionsTable() {
+            const tbody = document.getElementById("submissions-tbody");
+            const keyword = document.getElementById("search-submissions").value.trim().toLowerCase();
+            const filtered = submissionsList
+                .map((sub, idx) => ({ sub, origIdx: idx }))
+                .filter(({ sub }) => !keyword || sub.studentName.toLowerCase().includes(keyword) || sub.studentEmail.toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 3rem 1rem;">${submissionsList.length === 0 ? "Chưa có học sinh nào nộp bài." : "Không tìm thấy bài nộp phù hợp."}</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(({ sub, origIdx }, rowNum) => {
+                const fileIdentifier = sub.fileUuid || sub.fileId;
+                const downloadUrl = getFileDownloadUrl(fileIdentifier);
+                return `
+                    <tr>
+                        <td>${rowNum + 1}</td>
+                        <td><strong>${escapeHtml(sub.studentName)}</strong></td>
+                        <td>${escapeHtml(sub.studentEmail)}</td>
+                        <td>${formatDateTime(sub.submittedAt)}</td>
+                        <td>
+                            <span class="badge ${sub.late ? "badge-warning" : "badge-success"}">
+                                ${sub.late ? "Trễ hạn" : "Đúng hạn"}
+                            </span>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 0.35rem; align-items: center;">
+                                <button type="button" class="btn btn-secondary btn-sm btn-view-file" data-idx="${origIdx}">Xem trên web</button>
+                                <a href="${downloadUrl}" download="${escapeHtml(sub.fileName)}" class="btn btn-secondary btn-sm">Tải về</a>
+                            </div>
+                        </td>
+                        <td>
+                            ${sub.score !== null ? `<strong style="color: var(--success); font-size: 1rem;">${sub.score}</strong>` : `<span style="color: var(--text-muted); font-style: italic;">Chưa chấm</span>`}
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-primary btn-sm btn-open-grade" data-idx="${origIdx}">
+                                ${sub.score !== null ? "Sửa điểm" : "Chấm điểm"}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            document.querySelectorAll(".btn-open-grade").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    const idx = parseInt(e.currentTarget.getAttribute("data-idx"), 10);
+                    openGradeModal(submissionsList[idx]);
+                });
+            });
+
+            document.querySelectorAll(".btn-view-file").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    const idx = parseInt(e.currentTarget.getAttribute("data-idx"), 10);
+                    const sub = submissionsList[idx];
+                    openFilePreviewModal({
+                        identifier: sub.fileUuid || sub.fileId,
+                        fileName: sub.fileName,
+                        mimeType: ""
+                    });
+                });
+            });
+        }
+
+        function openGradeModal(sub) {
+            document.getElementById("modal-submission-id").value = sub.id;
+            document.getElementById("modal-student-name").textContent = `Chấm điểm: ${sub.studentName}`;
+            document.getElementById("gradeScore").value = sub.score !== null ? sub.score : "";
+            document.getElementById("gradeFeedback").value = sub.feedback || "";
+
+            const historyBox = document.getElementById("history-box");
+            const historyList = document.getElementById("history-list");
+
+            if (sub.gradeHistories && sub.gradeHistories.length > 0) {
+                historyBox.style.display = "block";
+                historyList.innerHTML = sub.gradeHistories.map(h => `
+                    <div style="padding: 0.55rem 0.75rem; background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.8rem;">
+                        <strong>${formatDateTime(h.changedAt)}</strong> — ${escapeHtml(h.gradedByName)} sửa từ <strong>${h.oldScore !== null ? h.oldScore : "-"}</strong> thành <strong>${h.newScore}</strong>. Nhận xét: ${escapeHtml(h.feedback || "Không có")}
+                    </div>
+                `).join("");
+            } else {
+                historyBox.style.display = "none";
+            }
+
+            document.getElementById("grade-modal").style.display = "flex";
+            document.getElementById("gradeScore").focus();
+        }
+
+        function setupModal() {
+            const modal = document.getElementById("grade-modal");
+            const closeModal = () => { modal.style.display = "none"; };
+            document.getElementById("btn-close-grade-modal").addEventListener("click", closeModal);
+            document.getElementById("btn-x-grade-modal").addEventListener("click", closeModal);
+            modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+            document.getElementById("grade-form").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const subId = document.getElementById("modal-submission-id").value;
+                const score = parseFloat(document.getElementById("gradeScore").value);
+                const feedback = document.getElementById("gradeFeedback").value.trim();
+
+                const btnSave = document.getElementById("btn-save-grade");
+                btnSave.disabled = true;
+                btnSave.textContent = "Đang lưu...";
+
+                try {
+                    await gradeSubmission(subId, score, feedback);
+                    showToast("Lưu điểm thành công! Hệ thống đã gửi thông báo tới học sinh.", "success");
+                    closeModal();
+                    loadSubmissions();
+                } catch (err) {
+                    showToast("Lỗi khi lưu điểm: " + err.message, "error");
+                } finally {
+                    btnSave.disabled = false;
+                    btnSave.textContent = "Lưu điểm số";
+                }
+            });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+</html>
