@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thi Lập Trình Trực Tuyến - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+    <style>
+        .lc-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.75rem;
+        }
+        .lc-problem-bar {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.85rem;
+            padding: 0.55rem 0.75rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+        }
+        .lc-problem-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.4rem 0.8rem;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--surface-muted);
+            color: var(--text-secondary);
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .lc-problem-pill:hover {
+            border-color: var(--primary);
+            color: var(--primary-dark);
+        }
+        .lc-problem-pill.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #FFFFFF;
+        }
+        .lc-workspace {
+            display: flex;
+            gap: 0;
+            height: calc(100vh - 205px);
+            min-height: 540px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            background: var(--surface);
+            box-shadow: var(--shadow-sm);
+        }
+        .lc-left-pane {
+            width: 42%;
+            min-width: 280px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            background: var(--surface);
+            overflow: hidden;
+        }
+        .lc-splitter {
+            width: 6px;
+            cursor: col-resize;
+            background: var(--border);
+            transition: background 0.15s ease;
+            flex-shrink: 0;
+        }
+        .lc-splitter:hover, .lc-splitter.dragging { background: var(--primary); }
+        .lc-right-pane {
+            flex: 1;
+            min-width: 340px;
+            display: flex;
+            flex-direction: column;
+            background: #1E1E1E;
+            overflow: hidden;
+        }
+        .lc-pane-tabs {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.45rem 0.75rem;
+            background: var(--surface-muted);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .lc-tab-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.84rem;
+            padding: 0.4rem 0.75rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+        }
+        .lc-tab-btn.active {
+            color: var(--primary-dark);
+            background: var(--surface);
+            box-shadow: var(--shadow-xs);
+        }
+        .lc-pane-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.15rem 1.25rem;
+        }
+        .lc-editor-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            padding: 0.5rem 0.85rem;
+            background: #252526;
+            border-bottom: 1px solid #333338;
+            flex-shrink: 0;
+        }
+        .lc-lang-select {
+            background: #2D2D30;
+            color: #F4F4F5;
+            border: 1px solid #3F3F46;
+            border-radius: 6px;
+            padding: 0.3rem 0.65rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            font-family: var(--font-mono);
+            cursor: pointer;
+        }
+        .lc-tool-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            background: #2D2D30;
+            color: #E4E4E7;
+            border: 1px solid #3F3F46;
+            border-radius: 6px;
+            padding: 0.32rem 0.65rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .lc-tool-btn:hover { background: #3F3F46; }
+        .lc-submit-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: #16A34A;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 6px;
+            padding: 0.36rem 0.9rem;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lc-submit-btn:hover { background: #15803D; }
+        .lc-submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .lc-editor-wrap {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: #1E1E1E;
+            min-height: 240px;
+        }
+        #monaco-editor-container { width: 100%; height: 100%; }
+        .lc-console {
+            height: 230px;
+            min-height: 170px;
+            display: flex;
+            flex-direction: column;
+            background: #18181B;
+            border-top: 2px solid #2D2D30;
+            flex-shrink: 0;
+        }
+        .lc-console-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.4rem 0.85rem;
+            background: #252526;
+            border-bottom: 1px solid #333338;
+            gap: 0.5rem;
+        }
+        .lc-console-tabs { display: flex; gap: 0.35rem; }
+        .lc-console-tab {
+            border: none;
+            background: transparent;
+            color: #A1A1AA;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.3rem 0.6rem;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .lc-console-tab.active { background: #333338; color: #FFFFFF; }
+        .lc-console-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.75rem 0.95rem;
+            color: #E4E4E7;
+            font-size: 0.84rem;
+        }
+        .lc-case-pills { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+        .lc-case-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.3rem 0.65rem;
+            border-radius: 6px;
+            border: 1px solid #3F3F46;
+            background: #27272A;
+            color: #E4E4E7;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .lc-case-pill.active { border-color: var(--primary); background: #1F2937; }
+        .lc-case-pill.pass { border-color: #16A34A; color: #86EFAC; }
+        .lc-case-pill.fail { border-color: #DC2626; color: #FCA5A5; }
+        .lc-io-box {
+            background: #1F1F23;
+            border: 1px solid #2E2E34;
+            border-radius: 6px;
+            padding: 0.55rem 0.75rem;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            white-space: pre-wrap;
+            color: #F4F4F5;
+            margin-top: 0.25rem;
+        }
+        .lc-example-card {
+            background: var(--surface-muted);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--primary);
+            border-radius: var(--radius-sm);
+            padding: 0.75rem 0.9rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.84rem;
+        }
+        @media (max-width: 960px) {
+            .lc-workspace { flex-direction: column; height: auto; }
+            .lc-left-pane { width: 100% !important; border-right: none; border-bottom: 1px solid var(--border); max-height: 450px; }
+            .lc-splitter { display: none; }
+            .lc-editor-wrap { min-height: 360px; height: 360px; }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container" style="max-width: 1440px;">
+        <div class="lc-topbar">
+            <div>
+                <h1 class="page-title" id="exam-title" style="font-size: 1.35rem;">Đang tải bài thi lập trình...</h1>
+                <p class="page-subtitle" id="exam-meta" style="margin-top: 0.15rem;"></p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                <span id="code-violation-badge" class="badge badge-danger" style="display: none;"></span>
+                <span id="exam-score-badge" class="badge badge-primary"></span>
+                <a id="btn-code-stats" href="#" class="btn btn-secondary btn-sm" style="display: none;">Thống kê</a>
+                <button type="button" id="btn-code-export-csv" class="btn btn-secondary btn-sm" style="display: none;">Xuất CSV</button>
+                <button type="button" id="btn-finish-code-exam" class="btn btn-danger btn-sm" style="display: none;">Nộp bài thi</button>
+                <a id="btn-back" href="/pages/classes.html" class="btn btn-secondary btn-sm">Quay lại lớp học</a>
+            </div>
+        </div>
+
+        <!-- THANH CHUYỂN GIỮA CÁC BÀI CODE TRONG BÀI THI -->
+        <div id="problem-switcher-bar" class="lc-problem-bar" style="display: none;"></div>
+
+        <!-- MÀN HÌNH QUY CHẾ GIÁM SÁT -->
+        <div id="code-proctor-rules" class="card" style="display: none; max-width: 680px; margin: 2rem auto;">
+            <div class="card-header">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <span class="stat-icon" id="code-rules-shield-icon"></span>
+                    <h2 class="card-title">Xác nhận quy chế phòng thi lập trình có giám sát</h2>
+                </div>
+            </div>
+            <div style="font-size: 0.925rem; line-height: 1.65; color: var(--text-secondary); margin-bottom: 1.5rem;">
+                <p style="font-weight: 600; color: var(--text-main);">Lưu ý trước khi bắt đầu làm bài:</p>
+                <ul style="margin-left: 1.35rem; margin-top: 0.65rem; display: flex; flex-direction: column; gap: 0.55rem;">
+                    <li>Bài thi lập trình này bật chế độ <strong>Giám sát phòng thi</strong>.</li>
+                    <li>Bạn <strong>chỉ được viết code trực tiếp trên trình soạn thảo Monaco Editor của web</strong> (chức năng nộp file từ máy đã bị tắt).</li>
+                    <li>Hệ thống sẽ chuyển sang <strong>Toàn màn hình (Fullscreen)</strong>; nếu thoát toàn màn hình sẽ bị ghi nhận vi phạm và khóa màn hình cho đến khi quay lại toàn màn hình.</li>
+                    <li>Chuyển tab, mất tiêu điểm, sao chép/dán (Copy/Paste), mở DevTools hoặc dùng nhiều màn hình đều bị ghi nhận vi phạm.</li>
+                    <li>Đạt tối đa <strong id="rules-max-violations">3</strong> lần vi phạm sẽ tự động khóa bài thi.</li>
+                </ul>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 1.15rem;">
+                <a id="btn-rules-cancel" href="/pages/classes.html" class="btn btn-secondary">Quay lại lớp</a>
+                <button type="button" id="btn-start-proctored-code" class="btn btn-primary btn-lg">Tôi đã hiểu &amp; Bắt đầu thi</button>
+            </div>
+        </div>
+
+        <!-- BANNER ĐÃ NỘP HOẶC KHÓA -->
+        <div id="code-locked-banner" class="alert alert-warning" style="display: none; margin-bottom: 1rem;"></div>
+
+        <!-- GIAO DIỆN HỌC SINH: LEETCODE IDE + MONACO EDITOR -->
+        <div id="student-ide-view" class="lc-workspace" style="display: none;">
+            <div class="lc-left-pane" id="lc-left-pane">
+                <div class="lc-pane-tabs">
+                    <button type="button" class="lc-tab-btn active" data-left-tab="desc">Đề bài</button>
+                    <button type="button" class="lc-tab-btn" data-left-tab="subs">Lịch sử chấm bài này</button>
+                </div>
+                <div class="lc-pane-body" id="left-tab-desc">
+                    <h3 id="student-current-problem-title" style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem;"></h3>
+                    <div id="student-current-problem-limits" style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.85rem;"></div>
+                    <div id="student-problem-description" style="font-size: 0.925rem; line-height: 1.7; color: var(--text-main); white-space: pre-wrap; margin-bottom: 1.25rem;"></div>
+                    <div id="student-sample-tests"></div>
+                </div>
+                <div class="lc-pane-body" id="left-tab-subs" style="display: none;">
+                    <div id="student-submissions-list" style="display: flex; flex-direction: column; gap: 0.65rem;">
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">Đang tải...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lc-splitter" id="lc-splitter" title="Kéo để thay đổi kích thước"></div>
+
+            <div class="lc-right-pane">
+                <div class="lc-editor-toolbar">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                        <select id="code-language" class="lc-lang-select"></select>
+                        <button type="button" id="btn-upload-code-file" class="lc-tool-btn" title="Tải file mã nguồn từ máy tính"></button>
+                        <input type="file" id="code-file-input" accept=".java,.py,.cpp,.cc,.cxx,.c,.txt" style="display: none;">
+                        <span id="loaded-file-pill" class="badge badge-primary" style="display: none; font-size: 0.72rem;"></span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <button type="button" id="btn-reset-code" class="lc-tool-btn" title="Khôi phục code mẫu">Đặt lại</button>
+                        <button type="button" id="btn-submit-code" class="lc-submit-btn" title="Ctrl + Enter">Chạy &amp; Chấm bài</button>
+                    </div>
+                </div>
+
+                <div class="lc-editor-wrap">
+                    <div id="monaco-editor-container"></div>
+                </div>
+
+                <div class="lc-console">
+                    <div class="lc-console-header">
+                        <div class="lc-console-tabs">
+                            <button type="button" class="lc-console-tab active" data-console-tab="result">Kết quả chấm (SSE)</button>
+                            <button type="button" class="lc-console-tab" data-console-tab="compile">Log biên dịch</button>
+                        </div>
+                        <span id="judge-status-badge" class="badge badge-secondary">Sẵn sàng</span>
+                    </div>
+                    <div class="lc-console-body" id="console-tab-result">
+                        <div id="sse-status-line" style="font-size: 0.82rem; color: #A1A1AA; margin-bottom: 0.65rem;">
+                            Nhấn "Chạy &amp; Chấm bài" (Ctrl+Enter) để chấm bài hiện tại. Sau khi xong tất cả các bài, nhấn "Nộp bài thi" ở góc trên.
+                        </div>
+                        <div id="testcase-pills" class="lc-case-pills"></div>
+                        <div id="testcase-detail-panel"></div>
+                    </div>
+                    <div class="lc-console-body" id="console-tab-compile" style="display: none;">
+                        <pre id="compile-log-content" style="margin: 0; font-family: var(--font-mono); font-size: 0.8rem; color: #A1A1AA; white-space: pre-wrap;">Chưa có log biên dịch.</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- OVERLAY KHÓA FULLSCREEN -->
+        <div id="fullscreen-lock-overlay" style="display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 1.5rem;">
+            <div class="card" style="max-width: 480px; width: 100%; text-align: center; padding: 2.25rem 1.75rem;">
+                <div class="empty-state-icon" id="lock-warning-icon" style="background: var(--danger-bg); color: var(--danger); margin: 0 auto 1rem auto;"></div>
+                <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--danger); margin-bottom: 0.6rem;">Yêu cầu chế độ Toàn màn hình</h2>
+                <p style="font-size: 0.925rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">
+                    Bạn đã thoát chế độ toàn màn hình và hệ thống đã ghi nhận vi phạm. Bạn <strong>phải quay lại chế độ Toàn màn hình</strong> mới có thể tiếp tục viết code.
+                </p>
+                <button type="button" id="btn-reenter-fullscreen" class="btn btn-primary btn-lg btn-block">Vào lại Toàn màn hình để thi tiếp</button>
+            </div>
+        </div>
+
+        <!-- GIAO DIỆN GIÁO VIÊN / ADMIN -->
+        <div id="teacher-judge-view" style="display: none;">
+            <div id="teacher-attempts-card" class="card" style="display: none; margin-bottom: 1.25rem;">
+                <div class="card-header">
+                    <h2 class="card-title">Tổng kết bài thi lập trình của học sinh (<span id="teacher-attempts-count" class="tabular-nums">0</span>)</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>STT</th>
+                                <th>Học sinh</th>
+                                <th>Trạng thái</th>
+                                <th>Tổng điểm</th>
+                                <th>Vi phạm</th>
+                                <th>Thời điểm nộp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-attempts-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2" style="align-items: start; gap: 1.25rem; margin-bottom: 1.25rem;">
+                <div class="card" style="margin-bottom: 0;">
+                    <div class="card-header">
+                        <h2 class="card-title" id="teacher-problem-title">Nội dung bài code</h2>
+                    </div>
+                    <div id="teacher-problem-description" style="font-size: 0.925rem; line-height: 1.7; color: var(--text-main); white-space: pre-wrap;"></div>
+                </div>
+                <div class="card" style="margin-bottom: 0;">
+                    <div class="card-header">
+                        <h2 class="card-title">Toàn bộ Test Case (<span id="teacher-tc-count" class="tabular-nums">0</span>)</h2>
+                    </div>
+                    <div id="teacher-testcases-list" style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 360px; overflow-y: auto;"></div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header">
+                    <h2 class="card-title">Lịch sử chấm code của bài đang chọn (<span id="teacher-subs-count" class="tabular-nums">0</span>)</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>STT</th>
+                                <th>Học sinh</th>
+                                <th>Ngôn ngữ</th>
+                                <th>Test đạt</th>
+                                <th>Trạng thái</th>
+                                <th>Điểm</th>
+                                <th>Thời gian chạy</th>
+                                <th>Thời điểm nộp</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-submissions-tbody">
+                            <tr><td colspan="9" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">Đang tải...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL XEM CODE BÀI NỘP -->
+        <div id="view-code-modal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true">
+            <div class="modal-content" style="max-width: 780px; max-height: 90vh; display: flex; flex-direction: column;">
+                <div class="card-header" style="margin-bottom: 0.85rem; flex-shrink: 0;">
+                    <h3 class="card-title" id="view-code-title">Chi tiết bài nộp</h3>
+                    <button type="button" id="btn-close-view-code-x" class="btn-icon" aria-label="Đóng"></button>
+                </div>
+                <div id="view-code-body" style="overflow-y: auto; flex: 1;"></div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { showModal } from "../js/components/modal.js";
+        import {
+            getCodeExamDetail,
+            finishCodeExam,
+            reportCodeExamViolation,
+            downloadCodeExamCsv,
+            getCodeProblemDetail,
+            listCodeSubmissions,
+            submitCodeStream,
+            reportCodeViolation
+        } from "../js/api/code-judge.js";
+        import { formatDateTime } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+        import { registerLiveSync } from "../js/utils/live-sync.js";
+
+        const DEFAULT_TEMPLATES = {
+            JAVA: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // Viet code cua ban tai day\n    }\n}\n`,
+            PYTHON: `import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    # Viet code cua ban tai day\n    pass\n\nif __name__ == "__main__":\n    main()\n`,
+            CPP: `#include <iostream>\nusing namespace std;\n\nint main() {\n    // Viet code cua ban tai day\n    return 0;\n}\n`
+        };
+
+        const MONACO_LANG_MAP = { JAVA: "java", PYTHON: "python", CPP: "cpp" };
+
+        let currentUser = null;
+        let isTeacher = false;
+        let examData = null;
+        let problemsList = [];
+        let activeProblemIdx = 0;
+        let submissionsCache = [];
+        let streamedTestCases = [];
+        let activeCaseIdx = -1;
+        const draftCodeMap = new Map(); // key: `${problemId}:${lang}` -> code string
+
+        let monacoEditor = null;
+        let fallbackTextarea = null;
+        let proctorActive = false;
+        let isExamLocked = false;
+        let lastViolationTime = 0;
+        let screenCheckTimer = null;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const examId = urlParams.get("examId");
+        const legacyProblemId = urlParams.get("problemId");
+
+        document.getElementById("btn-back").innerHTML = `${icon("arrowLeft")}<span>Quay lại lớp học</span>`;
+        document.getElementById("btn-upload-code-file").innerHTML = `${icon("upload")}<span>Nộp file từ máy</span>`;
+        document.getElementById("btn-close-view-code-x").innerHTML = icon("x");
+        document.getElementById("code-rules-shield-icon").innerHTML = icon("shield");
+        document.getElementById("lock-warning-icon").innerHTML = icon("alertTriangle");
+
+        if (!examId && !legacyProblemId) {
+            window.location.href = "/pages/classes.html";
+        } else {
+            init();
+        }
+
+        function currentProblem() {
+            return problemsList[activeProblemIdx] || null;
+        }
+
+        function getEditorCode() {
+            if (monacoEditor) return monacoEditor.getValue();
+            if (fallbackTextarea) return fallbackTextarea.value;
+            return "";
+        }
+
+        function setEditorCode(val) {
+            if (monacoEditor) monacoEditor.setValue(val || "");
+            else if (fallbackTextarea) fallbackTextarea.value = val || "";
+        }
+
+        function setEditorLanguage(langCode) {
+            const monacoLang = MONACO_LANG_MAP[langCode] || "plaintext";
+            if (monacoEditor && window.monaco) {
+                window.monaco.editor.setModelLanguage(monacoEditor.getModel(), monacoLang);
+            }
+        }
+
+        function setEditorReadOnly(readOnly) {
+            if (monacoEditor) monacoEditor.updateOptions({ readOnly });
+            else if (fallbackTextarea) fallbackTextarea.readOnly = readOnly;
+        }
+
+        function initMonacoEditor(initialCode, initialLang, isProctored) {
+            return new Promise((resolve) => {
+                const container = document.getElementById("monaco-editor-container");
+                if (monacoEditor) {
+                    setEditorLanguage(initialLang);
+                    setEditorCode(initialCode);
+                    setEditorReadOnly(isExamLocked);
+                    resolve();
+                    return;
+                }
+                if (typeof window.require !== "function") {
+                    mountFallbackEditor(container, initialCode);
+                    resolve();
+                    return;
+                }
+                const vsBase = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs";
+                window.MonacoEnvironment = {
+                    getWorkerUrl: function () {
+                        const code = `self.MonacoEnvironment = { baseUrl: '${vsBase}/' }; importScripts('${vsBase}/base/worker/workerMain.js');`;
+                        return URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+                    }
+                };
+                window.require.config({ paths: { vs: vsBase } });
+                window.require(["vs/editor/editor.main"], () => {
+                    monacoEditor = window.monaco.editor.create(container, {
+                        value: initialCode || "",
+                        language: MONACO_LANG_MAP[initialLang] || "java",
+                        theme: "vs-dark",
+                        fontSize: 14,
+                        fontFamily: "'JetBrains Mono', Consolas, 'Courier New', monospace",
+                        minimap: { enabled: false },
+                        automaticLayout: true,
+                        scrollBeyondLastLine: false,
+                        tabSize: 4,
+                        insertSpaces: true,
+                        contextmenu: !isProctored,
+                        readOnly: isExamLocked
+                    });
+                    monacoEditor.onDidChangeModelContent(() => {
+                        const p = currentProblem();
+                        const lang = document.getElementById("code-language")?.value;
+                        if (p && lang) draftCodeMap.set(`${p.id}:${lang}`, monacoEditor.getValue());
+                    });
+                    monacoEditor.addCommand(
+                        window.monaco.KeyMod.CtrlCmd | window.monaco.KeyCode.Enter,
+                        () => { if (!isExamLocked) handleSubmitCode(); }
+                    );
+                    resolve();
+                }, () => {
+                    mountFallbackEditor(container, initialCode);
+                    resolve();
+                });
+            });
+        }
+
+        function mountFallbackEditor(container, initialCode) {
+            container.innerHTML = `<textarea id="fallback-code-textarea" spellcheck="false" style="width:100%;height:100%;border:none;outline:none;resize:none;padding:1rem;background:#1E1E1E;color:#F4F4F5;font-family:var(--font-mono);font-size:0.875rem;line-height:1.6;"></textarea>`;
+            fallbackTextarea = document.getElementById("fallback-code-textarea");
+            fallbackTextarea.value = initialCode || "";
+            fallbackTextarea.readOnly = isExamLocked;
+            fallbackTextarea.addEventListener("input", () => {
+                const p = currentProblem();
+                const lang = document.getElementById("code-language")?.value;
+                if (p && lang) draftCodeMap.set(`${p.id}:${lang}`, fallbackTextarea.value);
+            });
+        }
+
+        async function init() {
+            currentUser = await requireAuth();
+            if (!currentUser) return;
+            isTeacher = currentUser.role === "TEACHER" || currentUser.role === "ADMIN";
+
+            renderNavbar("exams", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: "Thi lập trình trực tuyến" }
+                ]
+            });
+
+            if (isTeacher) {
+                document.getElementById("teacher-judge-view").style.display = "block";
+                setupViewCodeModal();
+            } else {
+                setupIdeWorkspace();
+            }
+
+            await loadExamOrProblem();
+            registerLiveSync(() => refreshLiveData(), { intervalMs: 15000 });
+        }
+
+        async function refreshLiveData() {
+            if (examId) {
+                try {
+                    const fresh = await getCodeExamDetail(examId);
+                    examData = fresh;
+                    problemsList = fresh.problems || [];
+                    renderProblemSwitcher();
+                    if (isTeacher) renderTeacherAttempts(fresh.studentAttempts || []);
+                } catch (e) {}
+            }
+            await loadSubmissions();
+        }
+
+        async function loadExamOrProblem() {
+            try {
+                if (examId) {
+                    examData = await getCodeExamDetail(examId);
+                    problemsList = examData.problems || [];
+                } else {
+                    const p = await getCodeProblemDetail(legacyProblemId);
+                    examData = {
+                        id: null,
+                        classId: p.classId,
+                        title: p.title,
+                        allowedLanguages: p.allowedLanguages,
+                        enableProctoring: p.enableProctoring,
+                        maxViolations: p.maxViolations,
+                        endTime: p.endTime,
+                        maxScore: p.maxScore,
+                        myTotalScore: p.myBestScore ?? 0,
+                        myAttemptStatus: "IN_PROGRESS",
+                        myViolationsCount: p.myViolationsCount || 0,
+                        problems: [p]
+                    };
+                    problemsList = [p];
+                }
+
+                document.getElementById("exam-title").textContent = examData.title;
+                document.getElementById("exam-meta").textContent =
+                    `${problemsList.length} bài code · Ngôn ngữ: ${examData.allowedLanguages} · Giám sát: ${examData.enableProctoring ? "Bật" : "Tắt"} · Hạn nộp: ${formatDateTime(examData.endTime)}`;
+                document.getElementById("exam-score-badge").textContent = `Tổng điểm: ${examData.maxScore ?? 0}`;
+                document.getElementById("btn-back").href = `/pages/class-detail.html?id=${examData.classId}&tab=code`;
+                document.getElementById("btn-rules-cancel").href = `/pages/class-detail.html?id=${examData.classId}&tab=code`;
+
+                renderNavbar("exams", {
+                    breadcrumbs: [
+                        { label: "Edunetwork", href: "/pages/dashboard.html" },
+                        { label: "Lớp học", href: `/pages/class-detail.html?id=${examData.classId}&tab=code` },
+                        { label: examData.title }
+                    ]
+                });
+
+                renderProblemSwitcher();
+
+                if (isTeacher) {
+                    if (examId) {
+                        const statsBtn = document.getElementById("btn-code-stats");
+                        statsBtn.href = `/pages/statistics.html?codeExamId=${examId}`;
+                        statsBtn.innerHTML = `${icon("statistics")}<span>Thống kê</span>`;
+                        statsBtn.style.display = "inline-flex";
+
+                        const csvBtn = document.getElementById("btn-code-export-csv");
+                        csvBtn.innerHTML = `${icon("download")}<span>Xuất CSV</span>`;
+                        csvBtn.style.display = "inline-flex";
+                        csvBtn.onclick = () => downloadCodeExamCsv(examId);
+
+                        document.getElementById("teacher-attempts-card").style.display = "block";
+                        renderTeacherAttempts(examData.studentAttempts || []);
+                    }
+                    await selectProblem(0);
+                } else {
+                    const langs = (examData.allowedLanguages || "JAVA,PYTHON").split(",").map(s => s.trim()).filter(Boolean);
+                    const langSel = document.getElementById("code-language");
+                    langSel.innerHTML = langs.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join("");
+
+                    const status = examData.myAttemptStatus || "IN_PROGRESS";
+                    if (status === "SUBMITTED") {
+                        lockExamUI(`Bạn đã nộp bài thi lập trình này. Tổng điểm đạt được: ${examData.myTotalScore ?? 0}/${examData.maxScore ?? 0} điểm.`, "alert-success");
+                        document.getElementById("student-ide-view").style.display = "flex";
+                        await initMonacoEditor(getInitialCodeForProblem(problemsList[0], langs[0]), langs[0], examData.enableProctoring);
+                        await selectProblem(0);
+                        return;
+                    }
+                    if (status === "LOCKED_VIOLATION" || (examData.enableProctoring && (examData.myViolationsCount || 0) >= (examData.maxViolations || 3))) {
+                        lockExamUI("Bạn đã vượt quá số lần vi phạm tối đa trong phòng thi giám sát. Bài thi đã bị khóa.", "alert-danger");
+                        document.getElementById("student-ide-view").style.display = "flex";
+                        await initMonacoEditor(getInitialCodeForProblem(problemsList[0], langs[0]), langs[0], true);
+                        await selectProblem(0);
+                        return;
+                    }
+
+                    if (examId) {
+                        const finishBtn = document.getElementById("btn-finish-code-exam");
+                        finishBtn.style.display = "inline-flex";
+                        finishBtn.onclick = handleFinishCodeExam;
+                    }
+
+                    if (examData.enableProctoring) {
+                        document.getElementById("btn-upload-code-file").style.display = "none";
+                        document.getElementById("rules-max-violations").textContent = String(examData.maxViolations || 3);
+                        updateViolationBadge(examData.myViolationsCount || 0, examData.maxViolations || 3);
+                        document.getElementById("code-proctor-rules").style.display = "block";
+                        document.getElementById("btn-start-proctored-code").onclick = async () => {
+                            await enterFullscreen();
+                            document.getElementById("code-proctor-rules").style.display = "none";
+                            document.getElementById("student-ide-view").style.display = "flex";
+                            await initMonacoEditor(getInitialCodeForProblem(problemsList[0], langs[0]), langs[0], true);
+                            await selectProblem(0);
+                            startCodeProctoring();
+                            if (!isFullscreenActive()) {
+                                document.getElementById("fullscreen-lock-overlay").style.display = "flex";
+                            }
+                        };
+                    } else {
+                        document.getElementById("student-ide-view").style.display = "flex";
+                        await initMonacoEditor(getInitialCodeForProblem(problemsList[0], langs[0]), langs[0], false);
+                        await selectProblem(0);
+                    }
+                }
+            } catch (err) {
+                showToast("Lỗi tải bài thi code: " + err.message, "error");
+            }
+        }
+
+        function getInitialCodeForProblem(problem, lang) {
+            if (!problem) return DEFAULT_TEMPLATES[lang] || "";
+            const key = `${problem.id}:${lang}`;
+            if (draftCodeMap.has(key)) return draftCodeMap.get(key);
+            if (problem.starterCode && problem.starterCode.trim()) return problem.starterCode;
+            return DEFAULT_TEMPLATES[lang] || "";
+        }
+
+        function renderProblemSwitcher() {
+            const bar = document.getElementById("problem-switcher-bar");
+            if (!problemsList || problemsList.length <= 1) {
+                bar.style.display = "none";
+                return;
+            }
+            bar.style.display = "flex";
+            bar.innerHTML = problemsList.map((p, idx) => {
+                const scoreText = !isTeacher
+                    ? `(${p.myBestScore ?? 0}/${p.maxScore ?? 0}đ)`
+                    : `(${p.maxScore ?? 0}đ)`;
+                return `
+                    <button type="button" class="lc-problem-pill ${idx === activeProblemIdx ? "active" : ""}" data-pidx="${idx}">
+                        <span>Bài ${idx + 1}: ${escapeHtml(p.title)}</span>
+                        <span style="font-size: 0.75rem; opacity: 0.9;">${scoreText}</span>
+                    </button>
+                `;
+            }).join("");
+
+            bar.querySelectorAll(".lc-problem-pill").forEach(btn => {
+                btn.addEventListener("click", () => selectProblem(Number(btn.dataset.pidx)));
+            });
+        }
+
+        async function selectProblem(idx) {
+            if (idx < 0 || idx >= problemsList.length) return;
+            activeProblemIdx = idx;
+            const p = currentProblem();
+            renderProblemSwitcher();
+
+            if (isTeacher) {
+                document.getElementById("teacher-problem-title").textContent = `Bài ${idx + 1}: ${p.title} (${p.timeLimitMs}ms · ${p.memoryLimitMb}MB)`;
+                document.getElementById("teacher-problem-description").textContent = p.description;
+                const tcs = p.testCases || [];
+                document.getElementById("teacher-tc-count").textContent = String(tcs.length);
+                document.getElementById("teacher-testcases-list").innerHTML = tcs.map(tc => `
+                    <div class="lc-example-card" style="margin-bottom: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                            <strong>Test #${tc.testOrder} (${tc.score} điểm)</strong>
+                            <span class="badge ${tc.hidden ? "badge-warning" : "badge-secondary"}">${tc.hidden ? "Test ẩn" : "Công khai"}</span>
+                        </div>
+                        <div class="grid grid-cols-2" style="gap: 0.5rem;">
+                            <div>
+                                <div style="font-size: 0.75rem; color: var(--text-muted);">Input:</div>
+                                <pre style="margin: 0.15rem 0 0 0; font-family: var(--font-mono); white-space: pre-wrap;">${escapeHtml(tc.inputData || "(rỗng)")}</pre>
+                            </div>
+                            <div>
+                                <div style="font-size: 0.75rem; color: var(--text-muted);">Expected Output:</div>
+                                <pre style="margin: 0.15rem 0 0 0; font-family: var(--font-mono); white-space: pre-wrap;">${escapeHtml(tc.expectedOutput || "(rỗng)")}</pre>
+                            </div>
+                        </div>
+                    </div>
+                `).join("");
+            } else {
+                document.getElementById("student-current-problem-title").textContent = `Bài ${idx + 1}: ${p.title}`;
+                document.getElementById("student-current-problem-limits").textContent = `Giới hạn: ${p.timeLimitMs}ms · ${p.memoryLimitMb}MB · Tối đa ${p.maxScore ?? 0} điểm`;
+                document.getElementById("student-problem-description").textContent = p.description;
+
+                const visibleTests = (p.testCases || []).filter(tc => !tc.hidden);
+                const hiddenCount = (p.testCases || []).length - visibleTests.length;
+                const sampleBox = document.getElementById("student-sample-tests");
+                sampleBox.innerHTML = visibleTests.length > 0 ? `
+                    <h3 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.65rem;">Ví dụ Test Case (${visibleTests.length} công khai${hiddenCount > 0 ? `, ${hiddenCount} ẩn` : ""})</h3>
+                    ${visibleTests.map(tc => `
+                        <div class="lc-example-card">
+                            <div style="font-weight: 700; margin-bottom: 0.4rem;">Example ${tc.testOrder} <span style="font-weight: 500; color: var(--text-muted);">(${tc.score} điểm)</span></div>
+                            <div style="margin-bottom: 0.35rem;"><strong>Input:</strong> <code style="font-family: var(--font-mono); background: var(--surface); padding: 0.1rem 0.35rem; border-radius: 4px;">${escapeHtml(tc.inputData || "(rỗng)")}</code></div>
+                            <div><strong>Output:</strong> <code style="font-family: var(--font-mono); background: var(--surface); padding: 0.1rem 0.35rem; border-radius: 4px;">${escapeHtml(tc.expectedOutput || "(rỗng)")}</code></div>
+                        </div>
+                    `).join("")}
+                ` : "";
+
+                const lang = document.getElementById("code-language").value;
+                setEditorLanguage(lang);
+                setEditorCode(getInitialCodeForProblem(p, lang));
+
+                streamedTestCases = [];
+                activeCaseIdx = -1;
+                renderCasePills();
+                renderSelectedCaseDetail();
+                document.getElementById("judge-status-badge").className = "badge badge-secondary";
+                document.getElementById("judge-status-badge").textContent = "Sẵn sàng";
+                document.getElementById("sse-status-line").textContent = `Đang mở Bài ${idx + 1}: ${p.title}. Nhấn "Chạy & Chấm bài" để chấm thử.`;
+            }
+
+            await loadSubmissions();
+        }
+
+        function handleFinishCodeExam() {
+            if (!examId || isExamLocked) return;
+            const summaryLines = problemsList.map((p, i) => `• Bài ${i + 1} (${p.title}): ${p.myBestScore ?? 0}/${p.maxScore ?? 0} điểm`).join("\n");
+            showModal({
+                title: "Xác nhận nộp bài thi lập trình",
+                body: `Sau khi nộp bài thi, bạn sẽ không thể chỉnh sửa hoặc chấm thêm.\n\nĐiểm hiện tại của bạn:\n${summaryLines}\n\nBạn có chắc chắn muốn nộp bài thi ngay bây giờ?`,
+                confirmText: "Nộp bài thi",
+                cancelText: "Tiếp tục làm",
+                variant: "danger",
+                onConfirm: async () => {
+                    try {
+                        const result = await finishCodeExam(examId);
+                        if (document.fullscreenElement) {
+                            try { await document.exitFullscreen(); } catch (e) {}
+                        }
+                        lockExamUI(`Bạn đã nộp bài thi thành công! Tổng điểm: ${result.totalScore}/${result.maxScore} điểm.`, "alert-success");
+                        showToast(`Nộp bài thi thành công! Tổng điểm: ${result.totalScore}/${result.maxScore}`, "success");
+                    } catch (err) {
+                        showToast(err.message || "Không thể nộp bài thi", "error");
+                    }
+                }
+            });
+        }
+
+        function lockExamUI(message, alertClass = "alert-danger") {
+            isExamLocked = true;
+            proctorActive = false;
+            if (screenCheckTimer) clearInterval(screenCheckTimer);
+            document.getElementById("fullscreen-lock-overlay").style.display = "none";
+            const banner = document.getElementById("code-locked-banner");
+            banner.className = `alert ${alertClass}`;
+            banner.textContent = message;
+            banner.style.display = "flex";
+            document.getElementById("btn-submit-code").disabled = true;
+            const finishBtn = document.getElementById("btn-finish-code-exam");
+            if (finishBtn) finishBtn.style.display = "none";
+            setEditorReadOnly(true);
+        }
+
+        function setupIdeWorkspace() {
+            document.querySelectorAll(".lc-tab-btn[data-left-tab]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const target = btn.dataset.leftTab;
+                    document.querySelectorAll(".lc-tab-btn[data-left-tab]").forEach(b => b.classList.toggle("active", b === btn));
+                    document.getElementById("left-tab-desc").style.display = target === "desc" ? "block" : "none";
+                    document.getElementById("left-tab-subs").style.display = target === "subs" ? "block" : "none";
+                });
+            });
+
+            document.querySelectorAll(".lc-console-tab[data-console-tab]").forEach(btn => {
+                btn.addEventListener("click", () => switchConsoleTab(btn.dataset.consoleTab));
+            });
+
+            const splitter = document.getElementById("lc-splitter");
+            const leftPane = document.getElementById("lc-left-pane");
+            const workspace = document.getElementById("student-ide-view");
+            let isDragging = false;
+            splitter.addEventListener("mousedown", () => { isDragging = true; splitter.classList.add("dragging"); document.body.style.userSelect = "none"; });
+            document.addEventListener("mousemove", (e) => {
+                if (!isDragging) return;
+                const rect = workspace.getBoundingClientRect();
+                const pct = ((e.clientX - rect.left) / rect.width) * 100;
+                if (pct >= 25 && pct <= 65) leftPane.style.width = `${pct}%`;
+            });
+            document.addEventListener("mouseup", () => { if (isDragging) { isDragging = false; splitter.classList.remove("dragging"); document.body.style.userSelect = ""; } });
+
+            document.getElementById("code-language").addEventListener("change", () => {
+                const lang = document.getElementById("code-language").value;
+                setEditorLanguage(lang);
+                setEditorCode(getInitialCodeForProblem(currentProblem(), lang));
+            });
+
+            document.getElementById("btn-reset-code").addEventListener("click", () => {
+                if (isExamLocked) return;
+                const lang = document.getElementById("code-language").value;
+                const p = currentProblem();
+                const resetVal = (p?.starterCode && p.starterCode.trim()) ? p.starterCode : (DEFAULT_TEMPLATES[lang] || "");
+                setEditorCode(resetVal);
+                document.getElementById("loaded-file-pill").style.display = "none";
+            });
+
+            const fileInput = document.getElementById("code-file-input");
+            const filePill = document.getElementById("loaded-file-pill");
+            document.getElementById("btn-upload-code-file").addEventListener("click", () => {
+                if (examData?.enableProctoring) {
+                    showToast("Bài thi đang bật giám sát, chỉ cho phép viết code trực tiếp trên web.", "warning");
+                    return;
+                }
+                fileInput.click();
+            });
+            fileInput.addEventListener("change", async () => {
+                if (!fileInput.files || fileInput.files.length === 0) return;
+                const file = fileInput.files[0];
+                try {
+                    const text = await file.text();
+                    const ext = (file.name.split(".").pop() || "").toLowerCase();
+                    const extToLang = { java: "JAVA", py: "PYTHON", cpp: "CPP", cc: "CPP", cxx: "CPP", c: "CPP" };
+                    const detectedLang = extToLang[ext];
+                    const langSel = document.getElementById("code-language");
+                    if (detectedLang && Array.from(langSel.options).some(o => o.value === detectedLang)) {
+                        langSel.value = detectedLang;
+                        setEditorLanguage(detectedLang);
+                    }
+                    setEditorCode(text);
+                    filePill.textContent = file.name;
+                    filePill.style.display = "inline-flex";
+                    showToast(`Đã tải tệp "${file.name}" vào Monaco Editor!`, "success");
+                } catch (err) {
+                    showToast("Không thể đọc tệp mã nguồn: " + err.message, "error");
+                } finally {
+                    fileInput.value = "";
+                }
+            });
+
+            document.getElementById("btn-submit-code").addEventListener("click", handleSubmitCode);
+            document.getElementById("btn-reenter-fullscreen").addEventListener("click", async () => {
+                await enterFullscreen();
+                if (isFullscreenActive()) document.getElementById("fullscreen-lock-overlay").style.display = "none";
+            });
+        }
+
+        async function enterFullscreen() {
+            try {
+                const el = document.documentElement;
+                if (el.requestFullscreen) await el.requestFullscreen();
+                else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+            } catch (e) {}
+        }
+
+        function isFullscreenActive() {
+            return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        }
+
+        function startCodeProctoring() {
+            if (proctorActive) return;
+            proctorActive = true;
+
+            const onFsChange = () => {
+                if (!proctorActive || isExamLocked) return;
+                const fs = isFullscreenActive();
+                document.getElementById("fullscreen-lock-overlay").style.display = fs ? "none" : "flex";
+                if (!fs) triggerCodeViolation("FULLSCREEN_EXIT", "Thoát chế độ toàn màn hình khi đang thi lập trình");
+            };
+            const onVisChange = () => {
+                if (!proctorActive || isExamLocked) return;
+                if (document.hidden) triggerCodeViolation("TAB_SWITCH", "Chuyển tab trình duyệt hoặc thu nhỏ cửa sổ");
+            };
+            const onBlur = () => {
+                if (!proctorActive || isExamLocked) return;
+                if (!document.hidden) triggerCodeViolation("WINDOW_BLUR", "Cửa sổ thi lập trình bị mất tiêu điểm");
+            };
+            const onKeyDown = (e) => {
+                if (!proctorActive || isExamLocked) return;
+                const isCtrl = e.ctrlKey || e.metaKey;
+                const key = (e.key || "").toUpperCase();
+                if (e.key === "F12" || e.key === "PrintScreen") {
+                    e.preventDefault();
+                    triggerCodeViolation("KEYBOARD_SHORTCUT", `Nhấn phím cấm (${e.key})`);
+                } else if (isCtrl && e.shiftKey && (key === "I" || key === "J" || key === "C")) {
+                    e.preventDefault();
+                    triggerCodeViolation("KEYBOARD_SHORTCUT", `Tổ hợp phím Ctrl+Shift+${key} bị cấm`);
+                } else if (isCtrl && (key === "C" || key === "V" || key === "X" || key === "U")) {
+                    e.preventDefault();
+                    triggerCodeViolation("CLIPBOARD_ACTION", `Chặn thao tác Ctrl+${key} trong phòng thi giám sát`);
+                }
+            };
+            const onClipboard = (e) => {
+                if (!proctorActive || isExamLocked) return;
+                e.preventDefault();
+                triggerCodeViolation("CLIPBOARD_ACTION", "Chặn sao chép/dán dữ liệu trong phòng thi giám sát");
+            };
+            const onContext = (e) => {
+                if (!proctorActive || isExamLocked) return;
+                e.preventDefault();
+                triggerCodeViolation("CONTEXT_MENU", "Nhấn chuột phải trong phòng thi giám sát");
+            };
+
+            document.addEventListener("fullscreenchange", onFsChange);
+            document.addEventListener("webkitfullscreenchange", onFsChange);
+            document.addEventListener("visibilitychange", onVisChange);
+            window.addEventListener("blur", onBlur);
+            window.addEventListener("keydown", onKeyDown, true);
+            window.addEventListener("copy", onClipboard, true);
+            window.addEventListener("cut", onClipboard, true);
+            window.addEventListener("paste", onClipboard, true);
+            window.addEventListener("contextmenu", onContext, true);
+
+            screenCheckTimer = setInterval(() => {
+                if (proctorActive && !isExamLocked && window.screen && window.screen.isExtended) {
+                    triggerCodeViolation("MULTIPLE_SCREENS", "Phát hiện sử dụng nhiều màn hình khi thi lập trình");
+                }
+            }, 6000);
+        }
+
+        async function triggerCodeViolation(type, details) {
+            const now = Date.now();
+            if (now - lastViolationTime < 2000) return;
+            lastViolationTime = now;
+            try {
+                const res = examId
+                    ? await reportCodeExamViolation(examId, type, details)
+                    : await reportCodeViolation(currentProblem().id, type, details);
+                updateViolationBadge(res.currentViolationsCount, res.maxViolations);
+                showToast(`Vi phạm (${res.currentViolationsCount}/${res.maxViolations}): ${details}`, "error");
+                if (res.locked) {
+                    lockExamUI("Bạn đã vượt quá số lần vi phạm tối đa. Bài thi lập trình đã tự động bị khóa!", "alert-danger");
+                }
+            } catch (e) {}
+        }
+
+        function updateViolationBadge(count, max) {
+            const badge = document.getElementById("code-violation-badge");
+            badge.style.display = "inline-flex";
+            badge.textContent = `Vi phạm: ${count} / ${max}`;
+        }
+
+        function switchConsoleTab(tabName) {
+            document.querySelectorAll(".lc-console-tab[data-console-tab]").forEach(b => b.classList.toggle("active", b.dataset.consoleTab === tabName));
+            document.getElementById("console-tab-result").style.display = tabName === "result" ? "block" : "none";
+            document.getElementById("console-tab-compile").style.display = tabName === "compile" ? "block" : "none";
+        }
+
+        function setupViewCodeModal() {
+            const modal = document.getElementById("view-code-modal");
+            const close = () => { modal.style.display = "none"; };
+            document.getElementById("btn-close-view-code-x").addEventListener("click", close);
+            modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+        }
+
+        function renderTeacherAttempts(attempts) {
+            document.getElementById("teacher-attempts-count").textContent = String(attempts.length);
+            const tbody = document.getElementById("teacher-attempts-tbody");
+            if (!attempts.length) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">Chưa có học sinh nào nộp bài thi.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = attempts.map((a, idx) => {
+                const badgeClass = a.status === "SUBMITTED" ? "badge-success" : (a.status === "LOCKED_VIOLATION" ? "badge-danger" : "badge-warning");
+                const label = a.status === "SUBMITTED" ? "Đã nộp bài" : (a.status === "LOCKED_VIOLATION" ? "Khóa vi phạm" : "Đang làm");
+                return `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        <td><strong>${escapeHtml(a.studentName)}</strong><div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(a.studentEmail || "")}</div></td>
+                        <td><span class="badge ${badgeClass}">${label}</span></td>
+                        <td class="tabular-nums"><strong>${a.totalScore}/${a.maxScore}</strong></td>
+                        <td class="tabular-nums">${a.violationsCount}</td>
+                        <td style="font-size: 0.8rem; color: var(--text-muted);">${a.submittedAt ? formatDateTime(a.submittedAt) : "-"}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function loadSubmissions() {
+            const p = currentProblem();
+            if (!p) return;
+            try {
+                submissionsCache = await listCodeSubmissions(p.id);
+                if (isTeacher) renderTeacherSubmissions();
+                else renderStudentSubmissions();
+            } catch (e) {}
+        }
+
+        function renderStudentSubmissions() {
+            const container = document.getElementById("student-submissions-list");
+            if (!submissionsCache || submissionsCache.length === 0) {
+                container.innerHTML = `<div style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1.5rem;">Chưa có lần chấm nào cho bài này.</div>`;
+                return;
+            }
+            container.innerHTML = submissionsCache.map((s, idx) => {
+                const badgeClass = s.status === "ACCEPTED" ? "badge-success" : (s.status === "PARTIAL" ? "badge-warning" : "badge-danger");
+                return `
+                    <div style="padding: 0.75rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.875rem;">${escapeHtml(s.language)} · ${s.passedTests}/${s.totalTests} test</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">${formatDateTime(s.submittedAt)} · ${s.executionTimeMs}ms</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.45rem;">
+                            <span class="badge ${badgeClass}">${escapeHtml(s.status)}</span>
+                            <span class="badge badge-primary">${s.score}/${s.maxScore}</span>
+                            <button type="button" class="btn btn-secondary btn-sm js-load-sub-code" data-idx="${idx}">Mở code</button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            container.querySelectorAll(".js-load-sub-code").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    if (isExamLocked) return;
+                    const sub = submissionsCache[Number(btn.dataset.idx)];
+                    if (!sub) return;
+                    const langSel = document.getElementById("code-language");
+                    if (Array.from(langSel.options).some(o => o.value === sub.language)) {
+                        langSel.value = sub.language;
+                        setEditorLanguage(sub.language);
+                    }
+                    setEditorCode(sub.sourceCode || "");
+                    showToast("Đã nạp lại mã nguồn từ lịch sử!", "info");
+                });
+            });
+        }
+
+        function renderTeacherSubmissions() {
+            const tbody = document.getElementById("teacher-submissions-tbody");
+            document.getElementById("teacher-subs-count").textContent = String(submissionsCache.length);
+            if (!submissionsCache || submissionsCache.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 2rem; color: var(--text-muted);">Chưa có lượt chấm nào cho bài này.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = submissionsCache.map((s, idx) => {
+                const badgeClass = s.status === "ACCEPTED" ? "badge-success" : (s.status === "PARTIAL" ? "badge-warning" : "badge-danger");
+                return `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        <td><strong>${escapeHtml(s.studentName)}</strong><div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(s.studentEmail || "")}</div></td>
+                        <td><span class="badge badge-secondary">${escapeHtml(s.language)}</span></td>
+                        <td class="tabular-nums">${s.passedTests}/${s.totalTests}</td>
+                        <td><span class="badge ${badgeClass}">${escapeHtml(s.status)}</span></td>
+                        <td class="tabular-nums"><strong>${s.score}/${s.maxScore}</strong></td>
+                        <td class="tabular-nums">${s.executionTimeMs}ms</td>
+                        <td style="font-size: 0.8rem; color: var(--text-muted);">${formatDateTime(s.submittedAt)}</td>
+                        <td><button type="button" class="btn btn-secondary btn-sm js-teacher-view-code" data-idx="${idx}">${icon("eye")}<span>Xem code</span></button></td>
+                    </tr>
+                `;
+            }).join("");
+
+            tbody.querySelectorAll(".js-teacher-view-code").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const sub = submissionsCache[Number(btn.dataset.idx)];
+                    if (!sub) return;
+                    document.getElementById("view-code-title").textContent = `Bài nộp của ${sub.studentName} (${sub.language} · ${sub.score}/${sub.maxScore}đ)`;
+                    document.getElementById("view-code-body").innerHTML = `
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.85rem;">
+                            <span class="badge ${sub.status === "ACCEPTED" ? "badge-success" : "badge-danger"}">${escapeHtml(sub.status)}</span>
+                            <span class="badge badge-secondary">Test đạt: ${sub.passedTests}/${sub.totalTests}</span>
+                            <span class="badge badge-secondary">Thời gian: ${sub.executionTimeMs}ms</span>
+                        </div>
+                        <pre style="margin: 0; padding: 1rem; border-radius: var(--radius); background: #1E1E1E; color: #F4F4F5; font-family: var(--font-mono); font-size: 0.84rem; line-height: 1.55; overflow-x: auto; white-space: pre;">${escapeHtml(sub.sourceCode || "")}</pre>
+                    `;
+                    document.getElementById("view-code-modal").style.display = "flex";
+                });
+            });
+        }
+
+        function renderCasePills() {
+            const pillsEl = document.getElementById("testcase-pills");
+            pillsEl.innerHTML = streamedTestCases.map((tc, i) => {
+                const isPass = tc.status === "PASSED";
+                return `<button type="button" class="lc-case-pill ${isPass ? "pass" : "fail"} ${i === activeCaseIdx ? "active" : ""}" data-idx="${i}"><span>${isPass ? "✓" : "✗"}</span><span>Case ${tc.index}${tc.hidden ? " (Ẩn)" : ""}</span></button>`;
+            }).join("");
+            pillsEl.querySelectorAll(".lc-case-pill").forEach(btn => {
+                btn.addEventListener("click", () => { activeCaseIdx = Number(btn.dataset.idx); renderCasePills(); renderSelectedCaseDetail(); });
+            });
+        }
+
+        function renderSelectedCaseDetail() {
+            const panel = document.getElementById("testcase-detail-panel");
+            const tc = streamedTestCases[activeCaseIdx];
+            if (!tc) { panel.innerHTML = ""; return; }
+            const isPass = tc.status === "PASSED";
+            panel.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                    <strong style="color: ${isPass ? "#86EFAC" : "#FCA5A5"};">${escapeHtml(tc.status)} · ${tc.scoreEarned}/${tc.maxScore} điểm</strong>
+                    <span style="font-size: 0.78rem; color: #A1A1AA;">Runtime: ${tc.timeMs}ms</span>
+                </div>
+                ${tc.hidden ? `<div style="font-size: 0.82rem; color: #A1A1AA;">Test case ẩn — không hiển thị dữ liệu đầu vào/đầu ra chi tiết.</div>` : `
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.65rem;">
+                        <div><div style="font-size: 0.75rem; color: #A1A1AA;">Input</div><div class="lc-io-box">${escapeHtml(tc.input ?? "")}</div></div>
+                        <div><div style="font-size: 0.75rem; color: #A1A1AA;">Expected Output</div><div class="lc-io-box">${escapeHtml(tc.expected ?? "")}</div></div>
+                        <div><div style="font-size: 0.75rem; color: #A1A1AA;">Your Output</div><div class="lc-io-box" style="border-color: ${isPass ? "#16A34A" : "#DC2626"};">${escapeHtml(tc.actual ?? "")}</div></div>
+                    </div>
+                `}
+                ${tc.error ? `<div style="margin-top: 0.6rem;"><div style="font-size: 0.75rem; color: #FCA5A5;">Stderr / Lỗi thực thi</div><div class="lc-io-box" style="color: #FCA5A5; border-color: #DC2626;">${escapeHtml(tc.error)}</div></div>` : ""}
+            `;
+        }
+
+        async function handleSubmitCode() {
+            const p = currentProblem();
+            if (!p || isExamLocked) return;
+            const lang = document.getElementById("code-language").value;
+            const code = getEditorCode();
+            if (!code.trim()) {
+                showToast("Vui lòng nhập mã nguồn trước khi chấm bài.", "warning");
+                return;
+            }
+
+            const btn = document.getElementById("btn-submit-code");
+            const badge = document.getElementById("judge-status-badge");
+            const statusLine = document.getElementById("sse-status-line");
+            const compileContent = document.getElementById("compile-log-content");
+
+            btn.disabled = true;
+            btn.textContent = "Đang chấm...";
+            badge.className = "badge badge-warning";
+            badge.textContent = "Đang chạy...";
+            statusLine.textContent = "Đang kết nối luồng chấm bài SSE...";
+            compileContent.textContent = "Đang biên dịch...";
+            compileContent.style.color = "#A1A1AA";
+            streamedTestCases = [];
+            activeCaseIdx = -1;
+            renderCasePills();
+            renderSelectedCaseDetail();
+            switchConsoleTab("result");
+
+            try {
+                await submitCodeStream(p.id, lang, code, {
+                    onStatus: (d) => { statusLine.textContent = d.message || "Đang xử lý..."; },
+                    onCompile: (d) => {
+                        compileContent.textContent = d.output || "";
+                        compileContent.style.color = d.success ? "#86EFAC" : "#FCA5A5";
+                        if (!d.success) switchConsoleTab("compile");
+                    },
+                    onTestCase: (tc) => {
+                        streamedTestCases.push(tc);
+                        if (activeCaseIdx === -1 || tc.status !== "PASSED") activeCaseIdx = streamedTestCases.length - 1;
+                        renderCasePills();
+                        renderSelectedCaseDetail();
+                    },
+                    onDone: (sub) => {
+                        badge.className = `badge ${sub.status === "ACCEPTED" ? "badge-success" : (sub.status === "PARTIAL" ? "badge-warning" : "badge-danger")}`;
+                        badge.textContent = `${sub.status} (${sub.score}/${sub.maxScore}đ)`;
+                        statusLine.textContent = `Hoàn tất: Đạt ${sub.passedTests}/${sub.totalTests} test case · Tổng thời gian ${sub.executionTimeMs}ms.`;
+                        if (p.myBestScore === null || p.myBestScore === undefined || Number(sub.score) > Number(p.myBestScore)) {
+                            p.myBestScore = sub.score;
+                            renderProblemSwitcher();
+                        }
+                        showToast(`Chấm xong: ${sub.passedTests}/${sub.totalTests} test (${sub.score}/${sub.maxScore}đ)`, sub.status === "ACCEPTED" ? "success" : "info");
+                        loadSubmissions();
+                    },
+                    onError: (err) => {
+                        badge.className = "badge badge-danger";
+                        badge.textContent = "Lỗi";
+                        statusLine.textContent = err.message || "Có lỗi xảy ra khi chấm bài";
+                    }
+                });
+            } catch (err) {
+                badge.className = "badge badge-danger";
+                badge.textContent = "Lỗi";
+                statusLine.textContent = err.message || "Không thể gửi bài";
+                showToast(err.message || "Không thể gửi bài", "error");
+            } finally {
+                if (!isExamLocked) btn.disabled = false;
+                btn.textContent = "Chạy & Chấm bài";
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+    </script>
+</body>
+
+</html>
