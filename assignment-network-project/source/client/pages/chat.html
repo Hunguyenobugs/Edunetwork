@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phòng Trò Chuyện 1-1 Theo Lớp - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header" style="margin-bottom: 1.25rem;">
+            <div>
+                <h1 class="page-title" id="chat-page-title">Phòng Trò Chuyện Lớp Học</h1>
+                <p class="page-subtitle">Trò chuyện trực tiếp 1-1 với giáo viên và thành viên trong cùng lớp học</p>
+            </div>
+            <div class="page-actions">
+                <a id="btn-back-class" href="#" class="btn btn-secondary btn-sm">Quay lại lớp học</a>
+            </div>
+        </div>
+
+        <div class="chat-container">
+            <!-- CỘT TRÁI: DANH SÁCH THÀNH VIÊN VÀ HỘI THOẠI -->
+            <div class="chat-sidebar">
+                <div class="chat-sidebar-header">
+                    <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-main);">Thành viên trong lớp</div>
+                    <div class="search-box">
+                        <span id="chat-search-icon" style="display: contents;"></span>
+                        <input type="search" id="chat-member-search" class="form-control" placeholder="Tìm thành viên..." style="min-height: 34px; font-size: 0.85rem;">
+                    </div>
+                </div>
+                <ul id="conversations-list" class="conversation-list">
+                    <li style="padding: 1.25rem; color: var(--text-muted); font-size: 0.875rem; text-align: center;">Đang tải danh sách thành viên...</li>
+                </ul>
+            </div>
+
+            <!-- CỘT PHẢI: KHUNG TRÒ CHUYỆN 1-1 -->
+            <div class="chat-main">
+                <div class="chat-main-header">
+                    <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+                        <span class="avatar avatar-sm" id="active-peer-avatar" style="display: none;">?</span>
+                        <div style="min-width: 0;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <span id="active-peer-name" style="font-size: 0.975rem; font-weight: 700; color: var(--text-main);">Chọn một thành viên để bắt đầu</span>
+                                <span id="active-peer-status" class="badge badge-secondary" style="display: none;">Offline</span>
+                            </div>
+                            <div id="active-peer-role" style="font-size: 0.78rem; color: var(--text-muted);"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="chat-messages" class="chat-messages">
+                    <div class="empty-state" style="margin: auto;">
+                        <div class="empty-state-icon" id="chat-empty-icon"></div>
+                        <div class="empty-state-title">Chưa chọn cuộc trò chuyện</div>
+                        <div class="empty-state-desc">Chọn một giáo viên hoặc học sinh ở danh sách bên trái để bắt đầu nhắn tin.</div>
+                    </div>
+                </div>
+
+                <form id="chat-form" class="chat-input-bar" style="display: none;">
+                    <input type="file" id="chat-file-input" style="display: none;">
+                    <button type="button" id="btn-attach-file" class="btn-icon" aria-label="Đính kèm tệp" title="Đính kèm tệp"></button>
+                    <span id="attached-file-name" class="badge badge-primary" style="display: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis;"></span>
+                    <input type="text" id="chat-text-input" class="form-control" placeholder="Nhập nội dung tin nhắn..." style="flex: 1; min-height: 38px;">
+                    <button type="submit" id="btn-send-message" class="btn btn-primary btn-sm"></button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { getClassDetail } from "../js/api/class.js";
+        import { listConversations, openConversation, getMessages, sendMessage, markRead, uploadChatFile } from "../js/api/chat.js";
+        import { StompClient } from "../js/ws/stomp-client.js";
+        import { formatDateTime } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { openFilePreviewModal, getFileDownloadUrl, getFileViewUrl } from "../js/utils/file-preview.js";
+        import { icon } from "../js/utils/icons.js";
+        import { registerLiveSync } from "../js/utils/live-sync.js";
+
+        let currentUser = null;
+        let stompClient = null;
+        let currentClassId = null;
+        let activeConversation = null;
+        let currentMessagesPage = 0;
+        let hasMoreMessages = true;
+        let currentSub = null;
+        let selectedFile = null;
+        let allMembersData = [];
+        let convMapData = new Map();
+
+        document.getElementById("chat-search-icon").innerHTML = icon("search");
+        document.getElementById("chat-empty-icon").innerHTML = icon("messages");
+        document.getElementById("btn-attach-file").innerHTML = icon("paperclip");
+        document.getElementById("btn-send-message").innerHTML = `${icon("send")}<span>Gửi</span>`;
+        document.getElementById("btn-back-class").innerHTML = `${icon("arrowLeft")}<span>Quay lại lớp học</span>`;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        currentClassId = urlParams.get("classId");
+
+        if (!currentClassId) {
+            window.location.href = "/pages/classes.html";
+        }
+
+        function getInitials(name) {
+            if (!name) return "?";
+            const parts = name.trim().split(/\s+/);
+            return parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
+        async function init() {
+            currentUser = await requireAuth();
+            if (!currentUser) return;
+            renderNavbar("messages", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: "Lớp học", href: `/pages/class-detail.html?id=${currentClassId}` },
+                    { label: "Phòng chat" }
+                ]
+            });
+
+            document.getElementById("btn-back-class").href = `/pages/class-detail.html?id=${currentClassId}`;
+
+            stompClient = new StompClient();
+            stompClient.connect();
+
+            await loadSidebarMembers();
+            document.getElementById("chat-member-search").addEventListener("input", renderSidebarList);
+            setupChatForm();
+            setupScrollPagination();
+            setupMessagePreviewDelegation();
+
+            // Realtime cap nhat sidebar khi co tin nhan moi tu thanh vien khac trong lop
+            window.addEventListener("edunetwork:message", (e) => {
+                const msg = e.detail;
+                if (!msg) return;
+                const isActiveConv = activeConversation && String(activeConversation.id) === String(msg.conversationId);
+                if (!isActiveConv && msg.senderId && msg.senderId !== currentUser.id) {
+                    const existing = convMapData.get(msg.senderId);
+                    if (existing) {
+                        existing.unreadCount = (existing.unreadCount || 0) + 1;
+                        existing.lastMessage = msg.content || "[Tệp đính kèm]";
+                        existing.lastMessageTime = msg.createdAt;
+                    } else {
+                        convMapData.set(msg.senderId, {
+                            id: msg.conversationId,
+                            peerId: msg.senderId,
+                            unreadCount: 1,
+                            lastMessage: msg.content || "[Tệp đính kèm]",
+                            lastMessageTime: msg.createdAt
+                        });
+                    }
+                    renderSidebarList();
+                }
+                loadSidebarMembers();
+            });
+
+            const disconnectChatStomp = () => {
+                stompClient?.disconnect();
+            };
+            window.addEventListener("beforeunload", disconnectChatStomp);
+            window.addEventListener("pagehide", disconnectChatStomp);
+            window.addEventListener("edunetwork:logout", disconnectChatStomp);
+
+            // Dong bo realtime Online/Offline giua danh sach thanh vien va khung chat
+            window.addEventListener("edunetwork:presence", (e) => {
+                const { userId, online } = e.detail || {};
+                if (userId === undefined) return;
+                const uid = Number(userId);
+                let changed = false;
+                allMembersData.forEach(m => {
+                    if (Number(m.id) === uid) {
+                        m.online = Boolean(online);
+                        changed = true;
+                    }
+                });
+                const conv = convMapData.get(uid);
+                if (conv) {
+                    conv.online = Boolean(online);
+                    changed = true;
+                }
+                if (changed) {
+                    renderSidebarList();
+                }
+                if (activeConversation && Number(activeConversation.peerId) === uid) {
+                    activeConversation.online = Boolean(online);
+                    updateActivePeerStatusBadge(Boolean(online));
+                }
+            });
+
+            registerLiveSync(() => loadSidebarMembers(), {
+                intervalMs: 15000,
+                onNotification: false,
+                onMessage: false
+            });
+        }
+
+        function updateActivePeerStatusBadge(isOnline) {
+            const statusBadge = document.getElementById("active-peer-status");
+            if (!statusBadge) return;
+            statusBadge.style.display = "inline-flex";
+            statusBadge.className = `badge ${isOnline ? "badge-success" : "badge-secondary"}`;
+            statusBadge.innerHTML = `<span class="status-dot"></span>${isOnline ? "Online" : "Offline"}`;
+        }
+
+        async function loadSidebarMembers() {
+            try {
+                const classData = await getClassDetail(currentClassId);
+                document.getElementById("chat-page-title").textContent = `Phòng Trò Chuyện: ${classData.classInfo.name}`;
+
+                const existingConvs = await listConversations(currentClassId);
+                convMapData = new Map();
+                existingConvs.forEach(c => {
+                    if (activeConversation && activeConversation.peerId === c.peerId) {
+                        c.unreadCount = 0;
+                    }
+                    convMapData.set(c.peerId, c);
+                });
+
+                allMembersData = [];
+                classData.teachers.forEach(t => {
+                    if (t.id !== currentUser.id) allMembersData.push({ ...t, role: "TEACHER" });
+                });
+                classData.students.forEach(s => {
+                    if (s.id !== currentUser.id) allMembersData.push({ ...s, role: "STUDENT" });
+                });
+
+                renderSidebarList();
+
+                if (activeConversation) {
+                    const activeMember = allMembersData.find(m => Number(m.id) === Number(activeConversation.peerId));
+                    const activeConv = convMapData.get(Number(activeConversation.peerId));
+                    const isOnline = activeMember !== undefined ? Boolean(activeMember.online) : Boolean(activeConv?.online);
+                    activeConversation.online = isOnline;
+                    updateActivePeerStatusBadge(isOnline);
+                }
+            } catch (err) {
+                console.error("Lỗi tải danh sách thành viên:", err);
+            }
+        }
+
+        function renderSidebarList() {
+            const listElem = document.getElementById("conversations-list");
+            const keyword = document.getElementById("chat-member-search").value.trim().toLowerCase();
+            const filtered = allMembersData.filter(m => !keyword || m.fullName.toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                listElem.innerHTML = `<li style="padding: 1.5rem; color: var(--text-muted); font-size: 0.875rem; text-align: center;">Không có thành viên phù hợp.</li>`;
+                return;
+            }
+
+            listElem.innerHTML = filtered.map(m => {
+                const conv = convMapData.get(m.id);
+                const isOnline = m.online !== undefined ? m.online : (conv ? conv.online : false);
+                const unread = conv ? conv.unreadCount : 0;
+                const preview = conv && conv.lastMessage ? conv.lastMessage : (m.role === "TEACHER" ? "Giáo viên" : "Học sinh");
+                const isActive = activeConversation && activeConversation.peerId === m.id;
+
+                return `
+                    <li class="conversation-item ${isActive ? "active" : ""}" data-peer-id="${m.id}" data-peer-name="${escapeHtml(m.fullName)}" data-peer-role="${m.role}">
+                        <span class="avatar avatar-sm">${escapeHtml(getInitials(m.fullName))}</span>
+                        <div class="conversation-meta">
+                            <div class="conversation-name">
+                                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(m.fullName)}</span>
+                                <span class="badge ${isOnline ? "badge-success" : "badge-secondary"}" style="font-size: 0.65rem; padding: 0.15rem 0.45rem;">
+                                    <span class="status-dot"></span>${isOnline ? "Online" : "Offline"}
+                                </span>
+                            </div>
+                            <div class="conversation-preview">${escapeHtml(preview)}</div>
+                            ${unread > 0 ? `<span class="badge badge-danger" style="margin-top: 0.25rem; font-size: 0.68rem;">${unread} chưa đọc</span>` : ""}
+                        </div>
+                    </li>
+                `;
+            }).join("");
+
+            document.querySelectorAll(".conversation-item").forEach(item => {
+                item.addEventListener("click", () => {
+                    const peerId = parseInt(item.getAttribute("data-peer-id"), 10);
+                    const peerName = item.getAttribute("data-peer-name");
+                    const peerRole = item.getAttribute("data-peer-role");
+                    selectConversation(peerId, peerName, peerRole);
+                });
+            });
+        }
+
+        async function selectConversation(peerId, peerName, peerRole) {
+            // Xoa ngay ghi chu "chua doc" tren giao dien khi nguoi dung bam vao doc
+            const cachedConv = convMapData.get(peerId);
+            if (cachedConv && cachedConv.unreadCount > 0) {
+                cachedConv.unreadCount = 0;
+            }
+
+            document.querySelectorAll(".conversation-item").forEach(i => i.classList.remove("active"));
+            const targetItem = document.querySelector(`.conversation-item[data-peer-id="${peerId}"]`);
+            if (targetItem) {
+                targetItem.classList.add("active");
+                const unreadBadge = targetItem.querySelector(".badge-danger");
+                if (unreadBadge) unreadBadge.remove();
+            }
+
+            try {
+                activeConversation = await openConversation(currentClassId, peerId);
+                convMapData.set(peerId, { ...activeConversation, unreadCount: 0 });
+                renderSidebarList();
+
+                const avatarEl = document.getElementById("active-peer-avatar");
+                avatarEl.textContent = getInitials(peerName);
+                avatarEl.style.display = "inline-flex";
+
+                document.getElementById("active-peer-name").textContent = peerName;
+                updateActivePeerStatusBadge(Boolean(activeConversation.online));
+                document.getElementById("active-peer-role").textContent = `Vai trò: ${peerRole === "TEACHER" ? "Giáo viên" : "Học sinh"}`;
+
+                document.getElementById("chat-form").style.display = "flex";
+                currentMessagesPage = 0;
+                hasMoreMessages = true;
+
+                if (currentSub) {
+                    currentSub.unsubscribe();
+                }
+
+                currentSub = stompClient.subscribe(`/topic/conversation.${activeConversation.id}`, async (newMsg) => {
+                    appendMessageBubble(newMsg);
+                    scrollToBottom();
+                    const conv = convMapData.get(peerId);
+                    if (conv) {
+                        conv.lastMessage = newMsg.content || "[Tệp đính kèm]";
+                        conv.lastMessageTime = newMsg.createdAt;
+                        conv.unreadCount = 0;
+                        renderSidebarList();
+                    }
+                    try {
+                        await markRead(activeConversation.id);
+                    } catch (e) {}
+                });
+
+                await loadMessages(true);
+                await markRead(activeConversation.id);
+                const latestConv = convMapData.get(peerId);
+                if (latestConv) {
+                    latestConv.unreadCount = 0;
+                    renderSidebarList();
+                }
+            } catch (err) {
+                showToast("Không thể mở cuộc trò chuyện: " + err.message, "error");
+            }
+        }
+
+        async function loadMessages(isInitial = false) {
+            const container = document.getElementById("chat-messages");
+            if (isInitial) {
+                container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Đang tải tin nhắn...</div>';
+            }
+
+            try {
+                const messages = await getMessages(activeConversation.id, currentMessagesPage, 30);
+                if (messages.length < 30) {
+                    hasMoreMessages = false;
+                }
+
+                if (isInitial) {
+                    container.innerHTML = "";
+                    if (messages.length === 0) {
+                        container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 2.5rem;">Chưa có tin nhắn nào. Hãy gửi lời chào đầu tiên!</div>';
+                    }
+                }
+
+                const prevHeight = container.scrollHeight;
+                messages.forEach(msg => {
+                    if (isInitial) {
+                        appendMessageBubble(msg);
+                    } else {
+                        prependMessageBubble(msg);
+                    }
+                });
+
+                if (isInitial) {
+                    scrollToBottom();
+                } else {
+                    container.scrollTop = container.scrollHeight - prevHeight;
+                }
+            } catch (err) {
+                console.error("Lỗi tải tin nhắn:", err);
+            }
+        }
+
+        function appendMessageBubble(msg) {
+            const container = document.getElementById("chat-messages");
+            const bubble = createMessageElement(msg);
+            container.appendChild(bubble);
+        }
+
+        function prependMessageBubble(msg) {
+            const container = document.getElementById("chat-messages");
+            const bubble = createMessageElement(msg);
+            container.insertBefore(bubble, container.firstChild);
+        }
+
+        function createMessageElement(msg) {
+            const isOutgoing = msg.senderId === currentUser.id;
+            const div = document.createElement("div");
+            div.className = `message-bubble ${isOutgoing ? "message-outgoing" : "message-incoming"}`;
+
+            let attachmentsHtml = "";
+            if (msg.attachments && msg.attachments.length > 0) {
+                attachmentsHtml = msg.attachments.map(att => {
+                    const ext = (att.originalName.split(".").pop() || "").toLowerCase();
+                    const isImg = (att.mimeType && att.mimeType.startsWith("image/")) || ["png", "jpg", "jpeg", "gif", "webp", "svg"].includes(ext);
+                    const fileIdentifier = att.fileUuid || att.fileId;
+                    const viewUrl = getFileViewUrl(fileIdentifier);
+                    const downloadUrl = getFileDownloadUrl(fileIdentifier);
+
+                    let inlinePreview = "";
+                    if (isImg) {
+                        inlinePreview = `
+                            <div style="margin-bottom: 0.5rem; border-radius: 6px; overflow: hidden; max-width: 260px; background: rgba(0,0,0,0.12);">
+                                <img src="${viewUrl}" alt="${escapeHtml(att.originalName)}" class="btn-preview-file" data-uuid="${fileIdentifier}" data-name="${escapeHtml(att.originalName)}" data-mime="${escapeHtml(att.mimeType || '')}" style="width: 100%; max-height: 220px; object-fit: contain; display: block; cursor: pointer;" loading="lazy">
+                            </div>
+                        `;
+                    }
+
+                    return `
+                        <div style="margin-top: 0.5rem; padding: 0.5rem 0.75rem; background: ${isOutgoing ? "rgba(255,255,255,0.15)" : "var(--surface-muted)"}; border: 1px solid ${isOutgoing ? "rgba(255,255,255,0.25)" : "var(--border)"}; border-radius: var(--radius); font-size: 0.85rem;">
+                            ${inlinePreview}
+                            <div style="font-weight: 600; margin-bottom: 0.35rem; word-break: break-all;">Tệp: ${escapeHtml(att.originalName)}</div>
+                            <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+                                <button type="button" class="btn ${isOutgoing ? "btn-secondary" : "btn-primary"} btn-sm btn-preview-file" data-uuid="${fileIdentifier}" data-name="${escapeHtml(att.originalName)}" data-mime="${escapeHtml(att.mimeType || '')}">Xem trên web</button>
+                                <a href="${downloadUrl}" class="btn btn-secondary btn-sm" download="${escapeHtml(att.originalName)}">Tải về</a>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+            }
+
+            div.innerHTML = `
+                <div>${escapeHtml(msg.content)}</div>
+                ${attachmentsHtml}
+                <div class="message-time">${formatDateTime(msg.createdAt)}</div>
+            `;
+            return div;
+        }
+
+        function setupMessagePreviewDelegation() {
+            const container = document.getElementById("chat-messages");
+            container.addEventListener("click", (e) => {
+                const btn = e.target.closest(".btn-preview-file");
+                if (btn) {
+                    openFilePreviewModal({
+                        identifier: btn.getAttribute("data-uuid"),
+                        fileName: btn.getAttribute("data-name"),
+                        mimeType: btn.getAttribute("data-mime")
+                    });
+                }
+            });
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById("chat-messages");
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function setupScrollPagination() {
+            const container = document.getElementById("chat-messages");
+            container.addEventListener("scroll", () => {
+                if (container.scrollTop === 0 && hasMoreMessages && activeConversation) {
+                    currentMessagesPage++;
+                    loadMessages(false);
+                }
+            });
+        }
+
+        function setupChatForm() {
+            const form = document.getElementById("chat-form");
+            const textInput = document.getElementById("chat-text-input");
+            const fileInput = document.getElementById("chat-file-input");
+            const btnAttach = document.getElementById("btn-attach-file");
+            const fileNameDisplay = document.getElementById("attached-file-name");
+            const btnSend = document.getElementById("btn-send-message");
+
+            btnAttach.addEventListener("click", () => fileInput.click());
+
+            fileInput.addEventListener("change", () => {
+                if (fileInput.files.length > 0) {
+                    selectedFile = fileInput.files[0];
+                    fileNameDisplay.textContent = selectedFile.name;
+                    fileNameDisplay.style.display = "inline-flex";
+                }
+            });
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const content = textInput.value.trim();
+                if (!content && !selectedFile) return;
+
+                let attachmentFileId = null;
+                btnSend.disabled = true;
+
+                if (selectedFile) {
+                    try {
+                        fileNameDisplay.textContent = "Đang tải lên...";
+                        const fileRes = await uploadChatFile(selectedFile);
+                        attachmentFileId = fileRes.id;
+                    } catch (err) {
+                        showToast("Lỗi tải lên tệp đính kèm: " + err.message, "error");
+                        fileNameDisplay.textContent = selectedFile.name;
+                        btnSend.disabled = false;
+                        return;
+                    }
+                }
+
+                try {
+                    await sendMessage(activeConversation.id, content, attachmentFileId);
+                    textInput.value = "";
+                    selectedFile = null;
+                    fileInput.value = "";
+                    fileNameDisplay.style.display = "none";
+                } catch (err) {
+                    showToast("Không thể gửi tin nhắn: " + err.message, "error");
+                } finally {
+                    btnSend.disabled = false;
+                }
+            });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+</html>
