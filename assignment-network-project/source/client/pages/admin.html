@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản trị hệ thống - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Quản trị hệ thống</h1>
+                <p class="page-subtitle">Theo dõi tổng quan và quản lý tài khoản người dùng toàn hệ thống</p>
+            </div>
+            <div class="page-actions">
+                <button type="button" id="btn-open-create-user" class="btn btn-primary btn-sm"></button>
+            </div>
+        </div>
+
+        <!-- THỐNG KÊ TỔNG QUAN HỆ THỐNG -->
+        <section id="admin-kpi-grid" class="grid grid-cols-4" style="margin-bottom: 1.5rem;">
+            <div class="stat-card"><div class="skeleton skeleton-line" style="width: 60%;"></div><div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div></div>
+            <div class="stat-card"><div class="skeleton skeleton-line" style="width: 60%;"></div><div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div></div>
+            <div class="stat-card"><div class="skeleton skeleton-line" style="width: 60%;"></div><div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div></div>
+            <div class="stat-card"><div class="skeleton skeleton-line" style="width: 60%;"></div><div class="skeleton skeleton-line" style="width: 40%; height: 28px;"></div></div>
+        </section>
+
+        <!-- QUẢN LÝ NGƯỜI DÙNG -->
+        <div class="card">
+            <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+                <h2 class="card-title">Danh sách tài khoản (<span id="users-count" class="tabular-nums">0</span>)</h2>
+                <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
+                    <div class="search-box" style="min-width: 240px;">
+                        <span id="user-search-icon" style="display: contents;"></span>
+                        <input type="search" id="search-users" class="form-control" placeholder="Tìm theo tên hoặc email...">
+                    </div>
+                    <select id="filter-role" class="form-control" style="width: auto;">
+                        <option value="">Tất cả vai trò</option>
+                        <option value="ADMIN">Quản trị viên</option>
+                        <option value="TEACHER">Giáo viên</option>
+                        <option value="STUDENT">Học sinh</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Họ và tên</th>
+                            <th>Email</th>
+                            <th>Vai trò</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày tạo</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-tbody">
+                        <tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">Đang tải danh sách người dùng...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- MODAL TẠO TÀI KHOẢN MỚI -->
+        <div id="create-user-modal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true">
+            <div class="modal-content" style="max-width: 480px;">
+                <div class="card-header" style="margin-bottom: 1rem;">
+                    <h3 class="card-title">Tạo tài khoản mới</h3>
+                    <button type="button" id="btn-close-create-user-x" class="btn-icon" aria-label="Đóng"></button>
+                </div>
+                <form id="create-user-form">
+                    <div class="form-group">
+                        <label class="form-label" for="new-user-name">Họ và tên *</label>
+                        <input type="text" id="new-user-name" class="form-control" required minlength="2" placeholder="Nguyễn Văn A">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="new-user-email">Email *</label>
+                        <input type="email" id="new-user-email" class="form-control" required placeholder="user@edunetwork.vn">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="new-user-password">Mật khẩu *</label>
+                        <input type="password" id="new-user-password" class="form-control" required minlength="6" placeholder="Tối thiểu 6 ký tự">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="new-user-role">Vai trò *</label>
+                        <select id="new-user-role" class="form-control" required>
+                            <option value="STUDENT">Học sinh</option>
+                            <option value="TEACHER">Giáo viên</option>
+                            <option value="ADMIN">Quản trị viên</option>
+                        </select>
+                    </div>
+                    <div class="modal-footer" style="padding-top: 0.75rem;">
+                        <button type="button" id="btn-cancel-create-user" class="btn btn-secondary">Hủy bỏ</button>
+                        <button type="submit" id="btn-submit-create-user" class="btn btn-primary">Tạo tài khoản</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { showModal } from "../js/components/modal.js";
+        import {
+            getAdminStats,
+            listAdminUsers,
+            createAdminUser,
+            updateAdminUserRole,
+            updateAdminUserStatus
+        } from "../js/api/admin.js";
+        import { formatDateTime } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+        import { registerLiveSync } from "../js/utils/live-sync.js";
+
+        let currentUser = null;
+        let allUsers = [];
+
+        document.getElementById("btn-open-create-user").innerHTML = `${icon("plus")}<span>Tạo tài khoản</span>`;
+        document.getElementById("user-search-icon").innerHTML = icon("search");
+        document.getElementById("btn-close-create-user-x").innerHTML = icon("x");
+
+        async function init() {
+            currentUser = await requireAuth(["ADMIN"]);
+            if (!currentUser) return;
+
+            renderNavbar("admin", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/admin.html" },
+                    { label: "Quản trị hệ thống" }
+                ]
+            });
+
+            setupEvents();
+            await refreshAll();
+
+            window.addEventListener("edunetwork:presence", (e) => {
+                const { userId, online } = e.detail || {};
+                if (userId === undefined) return;
+                let changed = false;
+                allUsers.forEach(u => {
+                    if (Number(u.id) === Number(userId)) {
+                        u.online = Boolean(online);
+                        changed = true;
+                    }
+                });
+                if (changed) renderUsers();
+            });
+
+            registerLiveSync(() => refreshAll(true), { intervalMs: 15000 });
+        }
+
+        async function refreshAll(silent = false) {
+            await Promise.all([loadStats(silent), loadUsers(silent)]);
+        }
+
+        async function loadStats(silent = false) {
+            const grid = document.getElementById("admin-kpi-grid");
+            try {
+                const s = await getAdminStats();
+                const activeUsers = Math.max(0, s.totalUsers - s.lockedUserCount);
+                grid.innerHTML = `
+                    ${renderStatCard("Tổng người dùng", s.totalUsers, `${s.teacherCount} GV · ${s.studentCount} HS · ${s.adminCount} Admin`, "users")}
+                    ${renderStatCard("Trạng thái tài khoản", activeUsers, `Đang hoạt động · ${s.lockedUserCount} bị khóa`, "shield")}
+                    ${renderStatCard("Bài tập & Kỳ thi", s.totalAssignments + s.totalExams, `${s.totalAssignments} bài tập · ${s.totalExams} đề thi`, "exams")}
+                    ${renderStatCard("Diễn đàn & Tệp tin", s.totalForumPosts, `${s.totalFiles} tệp đã lưu trữ`, "forum")}
+                `;
+            } catch (err) {
+                if (!silent) {
+                    grid.innerHTML = `<div class="alert alert-danger" style="grid-column: 1 / -1;">Không thể tải thống kê hệ thống: ${escapeHtml(err.message)}</div>`;
+                }
+            }
+        }
+
+        async function loadUsers(silent = false) {
+            const tbody = document.getElementById("admin-users-tbody");
+            try {
+                allUsers = await listAdminUsers();
+                document.getElementById("users-count").textContent = String(allUsers.length);
+                renderUsers();
+            } catch (err) {
+                if (!silent) {
+                    tbody.innerHTML = `<tr><td colspan="7" style="color: var(--danger); text-align: center; padding: 1.5rem;">Lỗi tải danh sách: ${escapeHtml(err.message)}</td></tr>`;
+                }
+            }
+        }
+
+        function renderUsers() {
+            const tbody = document.getElementById("admin-users-tbody");
+            const q = document.getElementById("search-users").value.toLowerCase().trim();
+            const roleFilter = document.getElementById("filter-role").value;
+
+            let list = allUsers;
+            if (roleFilter) list = list.filter(u => u.role === roleFilter);
+            if (q) {
+                list = list.filter(u =>
+                    (u.fullName || "").toLowerCase().includes(q) ||
+                    (u.email || "").toLowerCase().includes(q)
+                );
+            }
+
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">Không tìm thấy tài khoản nào phù hợp.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(u => {
+                const isSelf = u.id === currentUser.id;
+                const isLocked = u.status !== "ACTIVE";
+                return `
+                    <tr>
+                        <td class="tabular-nums">#${u.id}</td>
+                        <td>
+                            <strong>${escapeHtml(u.fullName)}</strong>
+                            ${isSelf ? `<span class="badge badge-primary" style="margin-left: 0.35rem;">Bạn</span>` : ""}
+                        </td>
+                        <td>${escapeHtml(u.email)}</td>
+                        <td>
+                            <select class="form-control js-role-select" data-user-id="${u.id}" style="width: auto; padding: 0.25rem 0.5rem; font-size: 0.8rem;" ${isSelf ? "disabled" : ""}>
+                                <option value="STUDENT" ${u.role === "STUDENT" ? "selected" : ""}>Học sinh</option>
+                                <option value="TEACHER" ${u.role === "TEACHER" ? "selected" : ""}>Giáo viên</option>
+                                <option value="ADMIN" ${u.role === "ADMIN" ? "selected" : ""}>Quản trị viên</option>
+                            </select>
+                        </td>
+                        <td>
+                            <span class="badge ${isLocked ? "badge-danger" : (u.online ? "badge-success" : "badge-secondary")}">
+                                ${isLocked ? "Đã khóa" : (u.online ? "Online" : "Offline")}
+                            </span>
+                        </td>
+                        <td style="font-size: 0.825rem; color: var(--text-muted);">${formatDateTime(u.createdAt)}</td>
+                        <td>
+                            ${isSelf ? `<span style="font-size: 0.8rem; color: var(--text-muted);">-</span>` : `
+                                <button type="button" class="btn ${isLocked ? "btn-primary" : "btn-danger"} btn-sm js-btn-toggle-status" data-user-id="${u.id}" data-next-status="${isLocked ? "ACTIVE" : "LOCKED"}" data-user-name="${escapeHtml(u.fullName)}">
+                                    ${isLocked ? "Mở khóa" : "Khóa"}
+                                </button>
+                            `}
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            tbody.querySelectorAll(".js-role-select").forEach(sel => {
+                sel.addEventListener("change", async () => {
+                    const userId = sel.dataset.userId;
+                    const newRole = sel.value;
+                    try {
+                        await updateAdminUserRole(userId, newRole);
+                        showToast("Đã cập nhật vai trò người dùng!", "success");
+                        await refreshAll(true);
+                    } catch (err) {
+                        showToast(err.message || "Không thể đổi vai trò", "error");
+                        loadUsers(true);
+                    }
+                });
+            });
+
+            tbody.querySelectorAll(".js-btn-toggle-status").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const userId = btn.dataset.userId;
+                    const nextStatus = btn.dataset.nextStatus;
+                    const userName = btn.dataset.userName;
+                    const isLocking = nextStatus === "LOCKED";
+                    showModal({
+                        title: isLocking ? "Khóa tài khoản người dùng" : "Mở khóa tài khoản",
+                        body: isLocking
+                            ? `Bạn có chắc chắn muốn khóa tài khoản "${userName}"? Người dùng này sẽ không thể đăng nhập.`
+                            : `Mở khóa lại tài khoản "${userName}" để cho phép đăng nhập bình thường?`,
+                        confirmText: isLocking ? "Khóa tài khoản" : "Mở khóa",
+                        cancelText: "Hủy bỏ",
+                        variant: isLocking ? "danger" : "primary",
+                        onConfirm: async () => {
+                            try {
+                                await updateAdminUserStatus(userId, nextStatus);
+                                showToast(isLocking ? "Đã khóa tài khoản!" : "Đã mở khóa tài khoản!", "success");
+                                await refreshAll(true);
+                            } catch (err) {
+                                showToast(err.message || "Không thể cập nhật trạng thái", "error");
+                            }
+                        }
+                    });
+                });
+            });
+        }
+
+        function setupEvents() {
+            document.getElementById("search-users").addEventListener("input", renderUsers);
+            document.getElementById("filter-role").addEventListener("change", renderUsers);
+
+            const modal = document.getElementById("create-user-modal");
+            const closeModal = () => { modal.style.display = "none"; };
+            document.getElementById("btn-open-create-user").addEventListener("click", () => { modal.style.display = "flex"; });
+            document.getElementById("btn-close-create-user-x").addEventListener("click", closeModal);
+            document.getElementById("btn-cancel-create-user").addEventListener("click", closeModal);
+            modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+            document.getElementById("create-user-form").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById("btn-submit-create-user");
+                btn.disabled = true;
+                btn.textContent = "Đang tạo...";
+                try {
+                    await createAdminUser({
+                        fullName: document.getElementById("new-user-name").value.trim(),
+                        email: document.getElementById("new-user-email").value.trim(),
+                        password: document.getElementById("new-user-password").value,
+                        role: document.getElementById("new-user-role").value
+                    });
+                    showToast("Tạo tài khoản mới thành công!", "success");
+                    document.getElementById("create-user-form").reset();
+                    closeModal();
+                    await refreshAll(true);
+                } catch (err) {
+                    showToast(err.message || "Không thể tạo tài khoản", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Tạo tài khoản";
+                }
+            });
+        }
+
+        function renderStatCard(label, value, meta, iconName) {
+            return `
+                <div class="stat-card">
+                    <div class="stat-card-top">
+                        <span>${escapeHtml(label)}</span>
+                        <span class="stat-icon">${icon(iconName)}</span>
+                    </div>
+                    <div class="stat-value">${escapeHtml(String(value))}</div>
+                    <div class="stat-meta">${escapeHtml(meta)}</div>
+                </div>
+            `;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
