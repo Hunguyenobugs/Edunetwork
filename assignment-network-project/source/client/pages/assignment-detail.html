@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi tiết bài tập - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 id="assign-title" class="page-title">Đang tải...</h1>
+                <p id="assign-time" class="page-subtitle"></p>
+            </div>
+            <div class="page-actions">
+                <a id="btn-back" href="#" class="btn btn-secondary btn-sm">Quay lại lớp học</a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2" style="align-items: start;">
+            <!-- CỘT TRÁI: ĐỀ BÀI -->
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header">
+                    <h2 class="card-title">Yêu cầu đề bài</h2>
+                </div>
+                <div id="assign-desc" style="font-size: 0.95rem; line-height: 1.65; white-space: pre-wrap; margin-bottom: 1.25rem; color: var(--text-main);">
+                    Đang tải nội dung...
+                </div>
+                <div id="assign-attachment" style="display: none; padding: 1rem; background: var(--surface-muted); border-radius: var(--radius); border: 1px solid var(--border);">
+                    <div style="font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem; font-size: 0.85rem;">Tài liệu đính kèm đề bài</div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
+                        <span id="assign-file-name" style="font-weight: 600; color: var(--primary-dark); font-size: 0.9rem;"></span>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button type="button" id="btn-view-assign-file" class="btn btn-secondary btn-sm">Xem trên web</button>
+                            <a id="assign-file-download" href="#" class="btn btn-primary btn-sm">Tải về</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI: NỘP BÀI HOẶC QUẢN LÝ -->
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header">
+                    <h2 class="card-title" id="action-box-title">Trạng thái bài làm</h2>
+                </div>
+
+                <div id="alert-box" style="display: none;" class="alert alert-danger"></div>
+                <div id="success-box" style="display: none;" class="alert alert-success"></div>
+
+                <!-- KHU VỰC GIÁO VIÊN -->
+                <div id="teacher-panel" style="display: none;">
+                    <p style="margin-bottom: 1.25rem; color: var(--text-secondary); font-size: 0.95rem;">Bạn là giáo viên phụ trách bài tập này. Mở bảng chấm điểm để xem bài nộp của học sinh.</p>
+                    <a id="btn-go-grading" href="#" class="btn btn-primary btn-block btn-lg">Xem bài nộp và Chấm điểm</a>
+                </div>
+
+                <!-- KHU VỰC HỌC SINH -->
+                <div id="student-panel" style="display: none;">
+                    <div id="submission-status-box" style="margin-bottom: 1.5rem;"></div>
+
+                    <form id="submit-form">
+                        <div class="form-group">
+                            <label class="form-label" for="submissionFile">Chọn tệp bài làm của bạn</label>
+                            <input type="file" id="submissionFile" class="form-control" required accept=".pdf,.docx,.doc,.zip,.rar,.txt,.java,.py,.cpp">
+                            <span class="form-text">Định dạng chấp nhận: PDF, DOCX, ZIP, Source Code (tối đa 25MB).</span>
+                        </div>
+                        <button type="submit" id="btn-submit-work" class="btn btn-primary btn-block btn-lg">Nộp bài tập</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { getAssignmentDetail, submitAssignment, uploadAssignmentFile } from "../js/api/assignment.js";
+        import { formatDateTime } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { openFilePreviewModal, getFileDownloadUrl } from "../js/utils/file-preview.js";
+        import { icon } from "../js/utils/icons.js";
+        import { registerLiveSync } from "../js/utils/live-sync.js";
+
+        let currentUser = null;
+        let assignmentData = null;
+
+        document.getElementById("btn-back").innerHTML = `${icon("arrowLeft")}<span>Quay lại lớp học</span>`;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const assignmentId = urlParams.get("id");
+
+        if (!assignmentId) {
+            window.location.href = "/pages/classes.html";
+        }
+
+        async function init() {
+            currentUser = await requireAuth();
+            if (!currentUser) return;
+            renderNavbar("assignments", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: "Chi tiết bài tập" }
+                ]
+            });
+
+            document.getElementById("submit-form").addEventListener("submit", handleStudentSubmit);
+            await loadAssignment();
+            registerLiveSync(() => loadAssignment(true), { intervalMs: 15000 });
+        }
+
+        async function loadAssignment(silent = false) {
+            try {
+                assignmentData = await getAssignmentDetail(assignmentId);
+
+                document.getElementById("assign-title").textContent = assignmentData.title;
+                document.getElementById("assign-time").textContent = `Bắt đầu: ${formatDateTime(assignmentData.startTime)} · Hạn nộp: ${formatDateTime(assignmentData.endTime)}`;
+                document.getElementById("assign-desc").textContent = assignmentData.description || "Không có mô tả chi tiết.";
+                document.getElementById("btn-back").href = `/pages/class-detail.html?id=${assignmentData.classId}`;
+
+                renderNavbar("assignments", {
+                    breadcrumbs: [
+                        { label: "Edunetwork", href: "/pages/dashboard.html" },
+                        { label: "Lớp học", href: `/pages/class-detail.html?id=${assignmentData.classId}` },
+                        { label: assignmentData.title }
+                    ]
+                });
+
+                const fileIdentifier = assignmentData.attachmentFileUuid || assignmentData.attachmentFileId;
+                if (fileIdentifier) {
+                    const attachBox = document.getElementById("assign-attachment");
+                    attachBox.style.display = "block";
+                    document.getElementById("assign-file-name").textContent = assignmentData.attachmentFileName || "Tệp đề bài";
+
+                    const downloadLink = document.getElementById("assign-file-download");
+                    downloadLink.href = getFileDownloadUrl(fileIdentifier);
+                    downloadLink.setAttribute("download", assignmentData.attachmentFileName || "de_bai");
+
+                    document.getElementById("btn-view-assign-file").onclick = () => {
+                        openFilePreviewModal({
+                            identifier: fileIdentifier,
+                            fileName: assignmentData.attachmentFileName || "Tài liệu đề bài",
+                            mimeType: ""
+                        });
+                    };
+                }
+
+                const isTeacher = currentUser.role === "TEACHER" || currentUser.role === "ADMIN";
+                if (isTeacher) {
+                    document.getElementById("teacher-panel").style.display = "block";
+                    document.getElementById("btn-go-grading").href = `/pages/grading.html?assignmentId=${assignmentId}`;
+                } else {
+                    document.getElementById("student-panel").style.display = "block";
+                    renderStudentSubmission(assignmentData.mySubmission);
+                }
+            } catch (err) {
+                if (!silent) {
+                    showToast("Lỗi: " + err.message, "error");
+                    setTimeout(() => { window.location.href = "/pages/classes.html"; }, 1200);
+                }
+            }
+        }
+
+        function renderStudentSubmission(sub) {
+            const box = document.getElementById("submission-status-box");
+            const btnSubmit = document.getElementById("btn-submit-work");
+
+            if (!sub) {
+                box.innerHTML = `
+                    <div class="alert alert-warning" style="margin-bottom: 0;">
+                        Bạn chưa nộp bài tập này. Vui lòng tải lên tệp bài làm trước thời hạn.
+                    </div>
+                `;
+                btnSubmit.textContent = "Nộp bài tập";
+                return;
+            }
+
+            let gradeHtml = "";
+            if (sub.score !== null) {
+                gradeHtml = `
+                    <div style="margin-top: 0.85rem; padding: 0.85rem; background: var(--success-bg); border-radius: var(--radius); border: 1px solid var(--success-border);">
+                        <div style="font-weight: 800; color: var(--success); font-size: 1.15rem;">Điểm số: ${sub.score} / 10.00</div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                            Nhận xét: ${escapeHtml(sub.feedback || "Không có nhận xét.")}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const subFileIdentifier = sub.fileUuid || sub.fileId;
+            const downloadUrl = getFileDownloadUrl(subFileIdentifier);
+
+            box.innerHTML = `
+                <div style="padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="badge ${sub.late ? "badge-warning" : "badge-success"}">
+                            ${sub.late ? "Đã nộp (Trễ hạn)" : "Đã nộp (Đúng hạn)"}
+                        </span>
+                        <span style="font-size: 0.775rem; color: var(--text-muted);">${formatDateTime(sub.submittedAt)}</span>
+                    </div>
+                    <div style="margin-top: 0.75rem; font-size: 0.9rem;">
+                        <div style="font-weight: 600; margin-bottom: 0.4rem;">Tệp bài làm đã nộp</div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; background: var(--surface-muted); padding: 0.65rem 0.85rem; border-radius: var(--radius); border: 1px solid var(--border);">
+                            <span style="font-weight: 600; color: var(--text-main); font-size: 0.85rem;">${escapeHtml(sub.fileName)}</span>
+                            <div style="display: flex; gap: 0.4rem;">
+                                <button type="button" class="btn btn-secondary btn-sm btn-preview-sub">Xem trên web</button>
+                                <a href="${downloadUrl}" download="${escapeHtml(sub.fileName)}" class="btn btn-primary btn-sm">Tải về</a>
+                            </div>
+                        </div>
+                    </div>
+                    ${gradeHtml}
+                </div>
+            `;
+
+            const btnPreviewSub = box.querySelector(".btn-preview-sub");
+            if (btnPreviewSub) {
+                btnPreviewSub.onclick = () => {
+                    openFilePreviewModal({
+                        identifier: subFileIdentifier,
+                        fileName: sub.fileName,
+                        mimeType: ""
+                    });
+                };
+            }
+
+            btnSubmit.textContent = "Nộp lại tệp mới (Cập nhật)";
+        }
+
+        async function handleStudentSubmit(e) {
+            e.preventDefault();
+            const btn = document.getElementById("btn-submit-work");
+            const alertBox = document.getElementById("alert-box");
+            const successBox = document.getElementById("success-box");
+            alertBox.style.display = "none";
+            successBox.style.display = "none";
+
+            const fileInput = document.getElementById("submissionFile");
+            if (fileInput.files.length === 0) {
+                showToast("Vui lòng chọn tệp trước khi nộp.", "warning");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Đang tải lên tệp...";
+
+            try {
+                const uploadedFile = await uploadAssignmentFile(fileInput.files[0], "submissions");
+                await submitAssignment(assignmentId, uploadedFile.id);
+
+                successBox.textContent = "Nộp bài tập thành công!";
+                successBox.style.display = "flex";
+                fileInput.value = "";
+                await loadAssignment();
+            } catch (err) {
+                alertBox.textContent = err.message || "Không thể nộp bài tập. Vui lòng thử lại.";
+                alertBox.style.display = "flex";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+</html>
