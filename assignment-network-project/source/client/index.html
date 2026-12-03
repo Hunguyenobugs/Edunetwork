@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EDUNETWORK - Hệ Thống Quản Lý Lớp Học Và Thi Trực Tuyến</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container" style="padding-top: 3rem; padding-bottom: 4rem;">
+        <section style="max-width: 780px; margin: 0 auto; text-align: center; padding: 2.5rem 1rem 3rem;">
+            <h1 style="font-size: 2.5rem; font-weight: 800; color: var(--text-main); letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 1.15rem;">
+                Quản lý lớp học, bài tập và thi trực tuyến trong một nền tảng thống nhất
+            </h1>
+            <p style="color: var(--text-secondary); font-size: 1.075rem; line-height: 1.65; max-width: 600px; margin: 0 auto 2rem;">
+                Edunetwork giúp giáo viên tổ chức lớp học, giao bài tập, chấm điểm và giám sát kỳ thi trắc nghiệm theo thời gian thực, đồng thời mang lại trải nghiệm học tập tập trung cho học sinh.
+            </p>
+            <div style="display: flex; justify-content: center; gap: 0.85rem; flex-wrap: wrap;">
+                <a href="/pages/login.html" class="btn btn-primary btn-lg">Đăng nhập hệ thống</a>
+                <a href="/pages/register.html" class="btn btn-secondary btn-lg">Tạo tài khoản mới</a>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-3" style="margin-top: 1rem;">
+            <div class="card" style="margin-bottom: 0;">
+                <div class="stat-icon" style="margin-bottom: 1rem;" id="feat-icon-1"></div>
+                <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">Lớp học &amp; Trao đổi 1-1</h2>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">
+                    Ghi danh nhanh qua mã mời hoặc mã QR. Trao đổi trực tiếp giữa giáo viên và học sinh qua WebSocket thời gian thực.
+                </p>
+            </div>
+            <div class="card" style="margin-bottom: 0;">
+                <div class="stat-icon" style="margin-bottom: 1rem;" id="feat-icon-2"></div>
+                <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">Bài tập &amp; Chấm điểm</h2>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">
+                    Giao bài tập kèm tài liệu, theo dõi hạn nộp, xem trước tệp trực tuyến và lưu vết lịch sử chỉnh sửa điểm rõ ràng.
+                </p>
+            </div>
+            <div class="card" style="margin-bottom: 0;">
+                <div class="stat-icon" style="margin-bottom: 1rem;" id="feat-icon-3"></div>
+                <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">Thi trực tuyến &amp; Thống kê</h2>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">
+                    Import đề từ Word/PDF, lưu nháp tự động, ghi nhận sự kiện rời màn hình và xuất báo cáo phổ điểm chi tiết.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { refresh, getCurrentUserCached } from "./js/api/auth.js";
+        import { renderNavbar } from "./js/components/navbar.js";
+        import { icon } from "./js/utils/icons.js";
+
+        document.getElementById("feat-icon-1").innerHTML = icon("classes");
+        document.getElementById("feat-icon-2").innerHTML = icon("grading");
+        document.getElementById("feat-icon-3").innerHTML = icon("statistics");
+
+        const user = getCurrentUserCached();
+        if (user) {
+            window.location.href = "/pages/dashboard.html";
+        } else {
+            refresh().then(res => {
+                if (res && res.user) {
+                    window.location.href = "/pages/dashboard.html";
+                } else {
+                    renderNavbar();
+                }
+            });
+        }
+    </script>
+</body>
+</html>
