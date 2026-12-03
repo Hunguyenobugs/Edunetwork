@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập - EDUNETWORK</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+    <div class="auth-page">
+        <aside class="auth-brand-panel">
+            <a href="/index.html" class="auth-brand-logo">
+                <span class="brand-mark" id="brand-logo"></span>
+                <span>EDUNETWORK</span>
+            </a>
+
+            <div class="auth-brand-quote">
+                <h2>Không gian giảng dạy và đánh giá trực tuyến đáng tin cậy</h2>
+                <p>Kết nối lớp học, quản lý bài tập, tổ chức thi trắc nghiệm và theo dõi kết quả học tập trên một hệ
+                    thống đồng nhất.</p>
+                <div class="auth-feature-list" id="auth-features"></div>
+            </div>
+
+            <div style="font-size: 0.8rem; color: #99F6E4;">
+                Edunetwork LMS &amp; Online Examination Platform
+            </div>
+        </aside>
+
+        <main class="auth-form-panel">
+            <div class="auth-box">
+                <h1 class="auth-title">Đăng nhập</h1>
+                <p class="auth-subtitle">Nhập thông tin tài khoản để tiếp tục vào hệ thống</p>
+
+                <div id="alert-box" style="display: none;" class="alert alert-danger" role="alert"></div>
+
+                <form id="login-form">
+                    <div class="form-group">
+                        <label class="form-label" for="email">Địa chỉ Email</label>
+                        <input type="email" id="email" class="form-control" required autocomplete="email"
+                            placeholder="nhap.email@edunetwork.vn">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="password">Mật khẩu</label>
+                        <div class="input-with-action">
+                            <input type="password" id="password" class="form-control" required
+                                autocomplete="current-password" placeholder="Nhập mật khẩu">
+                            <button type="button" id="btn-toggle-pwd" class="input-action-btn"
+                                aria-label="Hiển thị mật khẩu"></button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-submit" class="btn btn-primary btn-block btn-lg"
+                        style="margin-top: 0.5rem;">Đăng nhập</button>
+                </form>
+
+                <div class="auth-links">
+                    Chưa có tài khoản? <a href="/pages/register.html">Đăng ký ngay</a>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { login, getCurrentUserCached } from "../js/api/auth.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+
+        document.getElementById("brand-logo").innerHTML = icon("logo");
+        document.getElementById("auth-features").innerHTML = [
+            "Quản lý lớp học và ghi danh bằng mã QR",
+            "Trao đổi 1-1 theo thời gian thực qua WebSocket",
+            "Phòng thi trực tuyến với giám sát và lưu nháp tự động"
+        ].map(text => `<div class="auth-feature-item">${icon("check")}<span>${text}</span></div>`).join("");
+
+        const btnTogglePwd = document.getElementById("btn-toggle-pwd");
+        const pwdInput = document.getElementById("password");
+        btnTogglePwd.innerHTML = icon("eye");
+        btnTogglePwd.addEventListener("click", () => {
+            const isHidden = pwdInput.type === "password";
+            pwdInput.type = isHidden ? "text" : "password";
+            btnTogglePwd.innerHTML = icon(isHidden ? "eyeOff" : "eye");
+            btnTogglePwd.setAttribute("aria-label", isHidden ? "Ẩn mật khẩu" : "Hiển thị mật khẩu");
+        });
+
+        if (getCurrentUserCached()) {
+            window.location.href = "/pages/dashboard.html";
+        }
+
+        const form = document.getElementById("login-form");
+        const alertBox = document.getElementById("alert-box");
+        const btnSubmit = document.getElementById("btn-submit");
+
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("reason") === "session_replaced") {
+            alertBox.textContent = "Tài khoản học sinh của bạn vừa được đăng nhập trên một thiết bị khác nên phiên này đã bị đăng xuất.";
+            alertBox.style.display = "flex";
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            alertBox.style.display = "none";
+            btnSubmit.disabled = true;
+            btnSubmit.textContent = "Đang xác thực...";
+
+            const email = document.getElementById("email").value;
+            const password = pwdInput.value;
+
+            try {
+                const loginRes = await login(email, password);
+                showToast("Đăng nhập thành công!", "success");
+                if (loginRes?.user?.role === "ADMIN") {
+                    window.location.href = "/pages/admin.html";
+                } else {
+                    window.location.href = "/pages/dashboard.html";
+                }
+            } catch (err) {
+                alertBox.textContent = err.message || "Email hoặc mật khẩu không chính xác.";
+                alertBox.style.display = "flex";
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.textContent = "Đăng nhập";
+            }
+        });
+    </script>
+</body>
+
+</html>

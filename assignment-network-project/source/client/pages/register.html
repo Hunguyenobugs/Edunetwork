@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng ký tài khoản - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="auth-page">
+        <aside class="auth-brand-panel">
+            <a href="/index.html" class="auth-brand-logo">
+                <span class="brand-mark" id="brand-logo"></span>
+                <span>EDUNETWORK</span>
+            </a>
+
+            <div class="auth-brand-quote">
+                <h2>Bắt đầu giảng dạy và học tập có hệ thống</h2>
+                <p>Tạo tài khoản Giáo viên để mở lớp, giao bài tập và tổ chức kỳ thi, hoặc tài khoản Học sinh để tham gia lớp bằng mã mời.</p>
+                <div class="auth-feature-list" id="auth-features"></div>
+            </div>
+
+            <div style="font-size: 0.8rem; color: #99F6E4;">
+                Edunetwork LMS &amp; Online Examination Platform
+            </div>
+        </aside>
+
+        <main class="auth-form-panel">
+            <div class="auth-box">
+                <h1 class="auth-title">Tạo tài khoản mới</h1>
+                <p class="auth-subtitle">Điền thông tin cá nhân và chọn vai trò sử dụng</p>
+
+                <div id="alert-box" style="display: none;" class="alert alert-danger" role="alert"></div>
+                <div id="success-box" style="display: none;" class="alert alert-success" role="status"></div>
+
+                <form id="register-form">
+                    <div class="form-group">
+                        <label class="form-label" for="fullName">Họ và Tên</label>
+                        <input type="text" id="fullName" class="form-control" required autocomplete="name" placeholder="Nguyễn Văn A">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="email">Địa chỉ Email</label>
+                        <input type="email" id="email" class="form-control" required autocomplete="email" placeholder="email@edunetwork.vn">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="password">Mật khẩu</label>
+                        <div class="input-with-action">
+                            <input type="password" id="password" class="form-control" required minlength="6" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự">
+                            <button type="button" id="btn-toggle-pwd" class="input-action-btn" aria-label="Hiển thị mật khẩu"></button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="role">Vai trò trong hệ thống</label>
+                        <select id="role" class="form-control" required>
+                            <option value="STUDENT">Học sinh / Sinh viên</option>
+                            <option value="TEACHER">Giáo viên / Giảng viên</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" id="btn-submit" class="btn btn-primary btn-block btn-lg" style="margin-top: 0.5rem;">Đăng ký tài khoản</button>
+                </form>
+
+                <div class="auth-links">
+                    Đã có tài khoản? <a href="/pages/login.html">Đăng nhập ngay</a>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { register } from "../js/api/auth.js";
+        import { icon } from "../js/utils/icons.js";
+
+        document.getElementById("brand-logo").innerHTML = icon("logo");
+        document.getElementById("auth-features").innerHTML = [
+            "Tài khoản được phân quyền rõ ràng theo vai trò",
+            "Xác thực bảo mật với phiên làm việc an toàn",
+            "Truy cập đầy đủ trên máy tính, máy tính bảng và điện thoại"
+        ].map(text => `<div class="auth-feature-item">${icon("check")}<span>${text}</span></div>`).join("");
+
+        const btnTogglePwd = document.getElementById("btn-toggle-pwd");
+        const pwdInput = document.getElementById("password");
+        btnTogglePwd.innerHTML = icon("eye");
+        btnTogglePwd.addEventListener("click", () => {
+            const isHidden = pwdInput.type === "password";
+            pwdInput.type = isHidden ? "text" : "password";
+            btnTogglePwd.innerHTML = icon(isHidden ? "eyeOff" : "eye");
+            btnTogglePwd.setAttribute("aria-label", isHidden ? "Ẩn mật khẩu" : "Hiển thị mật khẩu");
+        });
+
+        const form = document.getElementById("register-form");
+        const alertBox = document.getElementById("alert-box");
+        const successBox = document.getElementById("success-box");
+        const btnSubmit = document.getElementById("btn-submit");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            alertBox.style.display = "none";
+            successBox.style.display = "none";
+            btnSubmit.disabled = true;
+            btnSubmit.textContent = "Đang tạo tài khoản...";
+
+            const fullName = document.getElementById("fullName").value.trim();
+            const email = document.getElementById("email").value.trim();
+            const password = pwdInput.value;
+            const role = document.getElementById("role").value;
+
+            try {
+                await register(email, fullName, password, role);
+                successBox.textContent = "Đăng ký tài khoản thành công! Đang chuyển hướng sang trang đăng nhập...";
+                successBox.style.display = "flex";
+                setTimeout(() => {
+                    window.location.href = "/pages/login.html";
+                }, 1500);
+            } catch (err) {
+                alertBox.textContent = err.message || "Không thể đăng ký tài khoản. Vui lòng thử lại.";
+                alertBox.style.display = "flex";
+                btnSubmit.disabled = false;
+                btnSubmit.textContent = "Đăng ký tài khoản";
+            }
+        });
+    </script>
+</body>
+</html>
