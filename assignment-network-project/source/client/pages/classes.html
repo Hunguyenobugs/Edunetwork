@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danh sách lớp học - EDUNETWORK</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title" id="page-heading">Quản lý lớp học</h1>
+                <p class="page-subtitle" id="class-subtext">Danh sách các lớp học bạn đang tham gia hoặc phụ trách</p>
+            </div>
+            <div id="action-buttons" class="page-actions"></div>
+        </div>
+
+        <div id="intent-banner" style="display: none;" class="alert alert-info"></div>
+        <div id="alert-box" style="display: none;" class="alert alert-danger"></div>
+
+        <!-- SEARCH & FILTER BAR -->
+        <div class="card" style="padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
+            <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: center;">
+                <div class="search-box" style="flex: 1; min-width: 220px;">
+                    <span id="search-icon-slot" style="display: contents;"></span>
+                    <input type="search" id="search-classes" class="form-control"
+                        placeholder="Tìm theo tên lớp hoặc mã lớp...">
+                </div>
+                <select id="filter-enrollment" class="form-control" style="width: auto; min-width: 180px;">
+                    <option value="all">Tất cả trạng thái</option>
+                    <option value="open">Đang mở ghi danh</option>
+                    <option value="closed">Đã đóng ghi danh</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="classes-grid" class="grid grid-cols-3">
+            <div class="card">
+                <div class="skeleton skeleton-line" style="width: 70%;"></div>
+                <div class="skeleton skeleton-line" style="width: 100%; height: 42px;"></div>
+            </div>
+            <div class="card">
+                <div class="skeleton skeleton-line" style="width: 70%;"></div>
+                <div class="skeleton skeleton-line" style="width: 100%; height: 42px;"></div>
+            </div>
+            <div class="card">
+                <div class="skeleton skeleton-line" style="width: 70%;"></div>
+                <div class="skeleton skeleton-line" style="width: 100%; height: 42px;"></div>
+            </div>
+        </div>
+
+        <!-- MODAL TẠO LỚP HỌC CHO GIÁO VIÊN -->
+        <div id="create-class-modal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true">
+            <div class="modal-content">
+                <div class="card-header" style="margin-bottom: 1.25rem;">
+                    <h2 class="card-title">Tạo lớp học mới</h2>
+                    <button type="button" id="btn-x-modal" class="btn-icon" aria-label="Đóng"></button>
+                </div>
+                <form id="create-class-form">
+                    <div class="form-group">
+                        <label class="form-label" for="className">Tên lớp học</label>
+                        <input type="text" id="className" class="form-control" required
+                            placeholder="Ví dụ: Lớp Lập Trình Mạng K18">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="classDesc">Mô tả lớp học (tùy chọn)</label>
+                        <textarea id="classDesc" class="form-control" rows="3"
+                            placeholder="Thông tin tóm tắt về môn học, lịch học hoặc quy định"></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" id="btn-close-modal" class="btn btn-secondary">Hủy bỏ</button>
+                        <button type="submit" id="btn-save-class" class="btn btn-primary">Tạo lớp</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { listClasses, createClass } from "../js/api/class.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+        import { registerLiveSync } from "../js/utils/live-sync.js";
+
+        let currentUser = null;
+        let allClasses = [];
+        const urlParams = new URLSearchParams(window.location.search);
+        const intent = urlParams.get("intent") || "";
+
+        document.getElementById("search-icon-slot").innerHTML = icon("search");
+        document.getElementById("btn-x-modal").innerHTML = icon("x");
+
+        const intentMessages = {
+            assignments: { nav: "assignments", title: "Bài tập theo lớp", hint: "Chọn một lớp học bên dưới để xem danh sách bài tập hoặc giao bài mới." },
+            exams: { nav: "exams", title: "Kỳ thi theo lớp", hint: "Chọn một lớp học bên dưới để xem đề thi, vào phòng thi hoặc tạo đề mới." },
+            grading: { nav: "grading", title: "Chấm điểm bài tập", hint: "Chọn lớp học chứa bài tập bạn muốn chấm điểm." },
+            statistics: { nav: "statistics", title: "Thống kê kết quả thi", hint: "Chọn lớp học để mở báo cáo thống kê và phổ điểm của các đề thi." },
+            chat: { nav: "messages", title: "Phòng trò chuyện lớp học", hint: "Chọn một lớp học để mở phòng trò chuyện 1-1 với thành viên trong lớp." }
+        };
+
+        async function init() {
+            currentUser = await requireAuth();
+            if (!currentUser) return;
+            if (currentUser.role === "ADMIN") {
+                window.location.replace("/pages/admin.html");
+                return;
+            }
+
+            const activeNav = intentMessages[intent]?.nav || "classes";
+            const pageTitle = intentMessages[intent]?.title || "Lớp học của tôi";
+            document.getElementById("page-heading").textContent = pageTitle;
+
+            if (intentMessages[intent]) {
+                const banner = document.getElementById("intent-banner");
+                banner.innerHTML = `${icon("info")}<span>${intentMessages[intent].hint}</span>`;
+                banner.style.display = "flex";
+            }
+
+            renderNavbar(activeNav, {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: pageTitle }
+                ]
+            });
+
+            const actionButtons = document.getElementById("action-buttons");
+            if (currentUser.role === "TEACHER" || currentUser.role === "ADMIN") {
+                actionButtons.innerHTML = `<button id="btn-open-create-modal" class="btn btn-primary btn-sm">${icon("plus")}<span>Tạo lớp học mới</span></button>`;
+                document.getElementById("btn-open-create-modal").addEventListener("click", () => {
+                    document.getElementById("create-class-modal").style.display = "flex";
+                    document.getElementById("className").focus();
+                });
+            } else {
+                actionButtons.innerHTML = `<a href="/pages/join.html" class="btn btn-primary btn-sm">${icon("join")}<span>Tham gia lớp học</span></a>`;
+            }
+
+            document.getElementById("search-classes").addEventListener("input", renderFilteredClasses);
+            document.getElementById("filter-enrollment").addEventListener("change", renderFilteredClasses);
+
+            await loadClasses();
+            registerLiveSync(() => loadClasses(true), { intervalMs: 15000 });
+        }
+
+        async function loadClasses(silent = false) {
+            const container = document.getElementById("classes-grid");
+            try {
+                allClasses = await listClasses();
+                renderFilteredClasses();
+            } catch (err) {
+                if (!silent) {
+                    container.innerHTML = `<div class="alert alert-danger" style="grid-column: 1/-1;">Lỗi tải danh sách lớp: ${escapeHtml(err.message)}</div>`;
+                }
+            }
+        }
+
+        function renderFilteredClasses() {
+            const container = document.getElementById("classes-grid");
+            const keyword = document.getElementById("search-classes").value.trim().toLowerCase();
+            const statusFilter = document.getElementById("filter-enrollment").value;
+
+            const filtered = allClasses.filter(c => {
+                const matchKeyword = !keyword || c.name.toLowerCase().includes(keyword) || (c.code && c.code.toLowerCase().includes(keyword));
+                const matchStatus = statusFilter === "all" || (statusFilter === "open" && c.allowEnrollment) || (statusFilter === "closed" && !c.allowEnrollment);
+                return matchKeyword && matchStatus;
+            });
+
+            if (filtered.length === 0) {
+                const isTeacher = currentUser.role === "TEACHER" || currentUser.role === "ADMIN";
+                container.innerHTML = `
+                    <div class="card empty-state" style="grid-column: 1/-1; margin-bottom: 0;">
+                        <div class="empty-state-icon">${icon("classes")}</div>
+                        <div class="empty-state-title">${allClasses.length === 0 ? "Chưa có lớp học nào" : "Không tìm thấy lớp học phù hợp"}</div>
+                        <div class="empty-state-desc">${allClasses.length === 0 ? (isTeacher ? "Tạo lớp học mới để bắt đầu quản lý sinh viên, bài tập và đề thi." : "Tham gia lớp học bằng mã mời do giáo viên cung cấp.") : "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái."}</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(c => {
+                let targetHref = `/pages/class-detail.html?id=${c.id}`;
+                let actionText = "Xem chi tiết lớp";
+                if (intent === "chat") {
+                    targetHref = `/pages/chat.html?classId=${c.id}`;
+                    actionText = "Mở phòng chat";
+                } else if (intent === "exams" || intent === "statistics") {
+                    targetHref = `/pages/class-detail.html?id=${c.id}&tab=exams`;
+                    actionText = intent === "statistics" ? "Xem đề thi & thống kê" : "Xem kỳ thi";
+                } else if (intent === "assignments" || intent === "grading") {
+                    targetHref = `/pages/class-detail.html?id=${c.id}&tab=assignments`;
+                    actionText = intent === "grading" ? "Xem bài tập & chấm điểm" : "Xem bài tập";
+                }
+
+                return `
+                    <div class="card card-interactive" style="margin-bottom: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.65rem;">
+                                <h3 style="font-size: 1.075rem; font-weight: 700; color: var(--text-main); line-height: 1.35;">${escapeHtml(c.name)}</h3>
+                                <span class="badge ${c.allowEnrollment ? "badge-success" : "badge-secondary"}">${c.allowEnrollment ? "Mở ghi danh" : "Đã đóng"}</span>
+                            </div>
+                            <p style="font-size: 0.875rem; color: var(--text-muted); margin-bottom: 1.25rem; min-height: 42px; line-height: 1.55;">
+                                ${escapeHtml(c.description || "Chưa có mô tả lớp học.")}
+                            </p>
+                        </div>
+                        <div style="border-top: 1px solid var(--border); padding-top: 0.9rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.825rem; margin-bottom: 0.85rem; color: var(--text-muted);">
+                                <span style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                    Mã lớp: <code style="font-family: var(--font-mono); font-weight: 700; color: var(--primary-dark);">${escapeHtml(c.code)}</code>
+                                    <button type="button" class="btn-icon btn-sm js-btn-copy-code" data-code="${escapeHtml(c.code)}" title="Sao chép mã lớp" style="width: 24px; height: 24px; padding: 2px;">${icon("copy")}</button>
+                                </span>
+                                <span class="tabular-nums" style="display: inline-flex; align-items: center; gap: 0.3rem;">${icon("users")} <strong style="color: var(--text-main);">${c.studentCount}</strong></span>
+                            </div>
+                            <a href="${targetHref}" class="btn btn-secondary btn-block btn-sm">${actionText}</a>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            container.querySelectorAll(".js-btn-copy-code").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const code = btn.dataset.code;
+                    navigator.clipboard.writeText(code).then(() => {
+                        showToast("Đã sao chép mã lớp: " + code, "success");
+                    }).catch(() => {
+                        showToast("Không thể sao chép", "error");
+                    });
+                });
+            });
+        }
+
+        const modal = document.getElementById("create-class-modal");
+        const closeModal = () => { modal.style.display = "none"; };
+        document.getElementById("btn-close-modal").addEventListener("click", closeModal);
+        document.getElementById("btn-x-modal").addEventListener("click", closeModal);
+        modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+        const formCreate = document.getElementById("create-class-form");
+        const btnSaveClass = document.getElementById("btn-save-class");
+
+        formCreate.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            btnSaveClass.disabled = true;
+            btnSaveClass.textContent = "Đang tạo...";
+
+            const name = document.getElementById("className").value.trim();
+            const description = document.getElementById("classDesc").value.trim();
+
+            try {
+                await createClass(name, description);
+                showToast("Tạo lớp học mới thành công!", "success");
+                closeModal();
+                formCreate.reset();
+                loadClasses();
+            } catch (err) {
+                showToast(err.message || "Không thể tạo lớp học", "error");
+            } finally {
+                btnSaveClass.disabled = false;
+                btnSaveClass.textContent = "Tạo lớp";
+            }
+        });
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

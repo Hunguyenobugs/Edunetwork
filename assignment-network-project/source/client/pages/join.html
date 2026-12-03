@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tham gia lớp học - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Tham gia lớp học</h1>
+                <p class="page-subtitle">Nhập mã lớp do giáo viên cung cấp hoặc quét mã QR trực tiếp bằng camera</p>
+            </div>
+        </div>
+
+        <div class="card" style="max-width: 560px; margin: 1rem auto;">
+            <div id="alert-box" style="display: none;" class="alert alert-danger" role="alert"></div>
+            <div id="success-box" style="display: none;" class="alert alert-success" role="status"></div>
+
+            <form id="join-form">
+                <div class="form-group">
+                    <label class="form-label" for="classCode">Mã lớp học (6–8 ký tự)</label>
+                    <input type="text" id="classCode" class="form-control" required placeholder="Ví dụ: LTM01A" style="text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; font-size: 1.15rem; font-family: var(--font-mono); text-align: center;">
+                    <span class="form-text">Mã lớp không phân biệt chữ hoa hoặc chữ thường.</span>
+                </div>
+
+                <button type="submit" id="btn-submit" class="btn btn-primary btn-block btn-lg">Tham gia lớp</button>
+            </form>
+
+            <div style="margin-top: 1.75rem; border-top: 1px solid var(--border); padding-top: 1.35rem; text-align: center;">
+                <div style="display: flex; justify-content: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <button type="button" id="btn-scan-qr" class="btn btn-secondary"></button>
+                    <button type="button" id="btn-upload-qr" class="btn btn-secondary"></button>
+                    <input type="file" id="qr-file-input" accept="image/*" style="display: none;">
+                </div>
+                <div id="qr-reader-container" style="display: none; margin-top: 1rem;">
+                    <video id="qr-video" style="width: 100%; max-height: 260px; border-radius: var(--radius-md); background: #0F172A;"></video>
+                    <p id="qr-status" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.65rem;">Hướng camera vào mã QR của lớp học</p>
+                    <button type="button" id="btn-stop-qr" class="btn btn-secondary btn-sm" style="margin-top: 0.65rem;">Đóng Camera</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { joinClass } from "../js/api/class.js";
+        import { httpClient } from "../js/api/client.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+
+        let currentUser = null;
+        let videoStream = null;
+        let scanInterval = null;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const codeFromUrl = urlParams.get("code");
+
+        const btnScanQr = document.getElementById("btn-scan-qr");
+        const btnUploadQr = document.getElementById("btn-upload-qr");
+        const qrFileInput = document.getElementById("qr-file-input");
+        btnScanQr.innerHTML = `${icon("camera")}<span>Bật Camera quét mã QR</span>`;
+        btnUploadQr.innerHTML = `${icon("upload")}<span>Tải ảnh mã QR lên</span>`;
+
+        btnUploadQr.addEventListener("click", () => qrFileInput.click());
+        qrFileInput.addEventListener("change", async () => {
+            if (!qrFileInput.files || qrFileInput.files.length === 0) return;
+            const file = qrFileInput.files[0];
+            btnUploadQr.disabled = true;
+            btnUploadQr.innerHTML = `<span>Đang đọc mã QR...</span>`;
+            try {
+                const formData = new FormData();
+                formData.append("file", file);
+                const res = await httpClient("/api/classes/decode-qr", {
+                    method: "POST",
+                    body: formData
+                });
+                if (res && res.text) {
+                    showToast("Đã nhận diện mã QR thành công!", "success");
+                    handleQrCodeScanned(res.text);
+                } else {
+                    showToast("Không đọc được mã QR từ ảnh này.", "error");
+                }
+            } catch (err) {
+                showToast(err.message || "Không tìm thấy mã QR hợp lệ trong ảnh.", "error");
+            } finally {
+                qrFileInput.value = "";
+                btnUploadQr.disabled = false;
+                btnUploadQr.innerHTML = `${icon("upload")}<span>Tải ảnh mã QR lên</span>`;
+            }
+        });
+
+        async function init() {
+            currentUser = await requireAuth(["STUDENT", "ADMIN"]);
+            if (!currentUser) return;
+            renderNavbar("join", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: "Tham gia lớp học" }
+                ]
+            });
+
+            if (codeFromUrl) {
+                document.getElementById("classCode").value = codeFromUrl.toUpperCase();
+                handleJoinClass(codeFromUrl.toUpperCase());
+            }
+        }
+
+        const form = document.getElementById("join-form");
+        const alertBox = document.getElementById("alert-box");
+        const successBox = document.getElementById("success-box");
+        const btnSubmit = document.getElementById("btn-submit");
+
+        form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const code = document.getElementById("classCode").value.trim().toUpperCase();
+            handleJoinClass(code);
+        });
+
+        async function handleJoinClass(code) {
+            alertBox.style.display = "none";
+            successBox.style.display = "none";
+            btnSubmit.disabled = true;
+            btnSubmit.textContent = "Đang xử lý...";
+
+            try {
+                const res = await joinClass(code);
+                successBox.textContent = `Tham gia lớp "${res.name}" thành công! Đang chuyển hướng...`;
+                successBox.style.display = "flex";
+                setTimeout(() => {
+                    window.location.href = `/pages/class-detail.html?id=${res.id}`;
+                }, 1200);
+            } catch (err) {
+                alertBox.textContent = err.message || "Không thể tham gia lớp học. Vui lòng kiểm tra lại mã lớp.";
+                alertBox.style.display = "flex";
+                btnSubmit.disabled = false;
+                btnSubmit.textContent = "Tham gia lớp";
+            }
+        }
+
+        const btnStopQr = document.getElementById("btn-stop-qr");
+        const qrContainer = document.getElementById("qr-reader-container");
+        const video = document.getElementById("qr-video");
+        const qrStatus = document.getElementById("qr-status");
+
+        btnScanQr.addEventListener("click", async () => {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast("Trình duyệt của bạn không hỗ trợ camera hoặc quyền truy cập đã bị từ chối.", "error");
+                return;
+            }
+
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                video.srcObject = videoStream;
+                video.play();
+                qrContainer.style.display = "block";
+                btnScanQr.style.display = "none";
+
+                if ("BarcodeDetector" in window) {
+                    const barcodeDetector = new BarcodeDetector({ formats: ["qr_code"] });
+                    scanInterval = setInterval(async () => {
+                        try {
+                            const barcodes = await barcodeDetector.detect(video);
+                            if (barcodes.length > 0) {
+                                const rawValue = barcodes[0].rawValue;
+                                stopCamera();
+                                handleQrCodeScanned(rawValue);
+                            }
+                        } catch (e) {}
+                    }, 500);
+                } else {
+                    qrStatus.textContent = "Trình duyệt không hỗ trợ quét tự động. Vui lòng nhập mã lớp bằng tay bên trên.";
+                }
+            } catch (err) {
+                showToast("Không thể mở camera: " + err.message, "error");
+            }
+        });
+
+        btnStopQr.addEventListener("click", stopCamera);
+
+        function stopCamera() {
+            if (scanInterval) clearInterval(scanInterval);
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            qrContainer.style.display = "none";
+            btnScanQr.style.display = "inline-flex";
+        }
+
+        function handleQrCodeScanned(qrText) {
+            try {
+                const url = new URL(qrText);
+                const code = url.searchParams.get("code");
+                if (code) {
+                    document.getElementById("classCode").value = code.toUpperCase();
+                    handleJoinClass(code.toUpperCase());
+                    return;
+                }
+            } catch (e) {}
+
+            document.getElementById("classCode").value = qrText.trim().toUpperCase();
+            handleJoinClass(qrText.trim().toUpperCase());
+        }
+
+        init();
+    </script>
+</body>
+</html>
