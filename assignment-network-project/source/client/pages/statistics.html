@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thống kê kết quả thi - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title" id="stats-exam-title">Thống kê kết quả đề thi</h1>
+                <p class="page-subtitle">Báo cáo phổ điểm, tỷ lệ làm đúng và giám sát vi phạm phòng thi theo thời gian thực</p>
+            </div>
+            <div class="page-actions">
+                <button type="button" id="btn-view-csv-web" class="btn btn-secondary btn-sm">Xem bảng điểm</button>
+                <button type="button" id="btn-export-csv" class="btn btn-primary btn-sm">Xuất tệp CSV</button>
+                <a id="btn-back" href="#" class="btn btn-secondary btn-sm">Quay lại</a>
+            </div>
+        </div>
+
+        <!-- CÁC CON SỐ TỔNG QUAN -->
+        <div class="grid grid-cols-4" style="margin-bottom: 1.5rem;">
+            <div class="stat-card">
+                <div class="stat-card-top"><span>Số bài nộp</span><span class="stat-icon" id="kpi-icon-1"></span></div>
+                <div class="stat-value" id="stat-submitted-count">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-top"><span>Điểm trung bình</span><span class="stat-icon" id="kpi-icon-2"></span></div>
+                <div class="stat-value" id="stat-avg-score">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-top"><span>Cao nhất / Thấp nhất</span><span class="stat-icon" id="kpi-icon-3"></span></div>
+                <div class="stat-value" id="stat-min-max-score" style="color: var(--success);">- / -</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-top"><span id="label-pass-rate">Tỷ lệ đạt (&ge; 5.0)</span><span class="stat-icon" id="kpi-icon-4"></span></div>
+                <div class="stat-value" id="stat-pass-rate" style="color: var(--primary);">- %</div>
+            </div>
+        </div>
+
+        <!-- BIỂU ĐỒ PHỔ ĐIỂM VÀ TỶ LỆ ĐÚNG -->
+        <div class="grid grid-cols-2" style="margin-bottom: 1.5rem;">
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header">
+                    <h2 class="card-title" id="chart-dist-title">Phổ điểm bài thi (Thang 10)</h2>
+                </div>
+                <div style="position: relative; width: 100%; height: 260px;">
+                    <canvas id="scoreDistCanvas" style="width: 100%; height: 260px; display: block;"></canvas>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header">
+                    <h2 class="card-title" id="chart-question-title">Tỷ lệ làm đúng từng câu hỏi (%)</h2>
+                </div>
+                <div style="position: relative; width: 100%; height: 260px;">
+                    <canvas id="questionStatCanvas" style="width: 100%; height: 260px; display: block;"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- THEO DÕI VI PHẠM THỜI GIAN THỰC -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Giám sát sự kiện vi phạm thời gian thực</h2>
+                <span class="badge badge-success"><span class="status-dot"></span>WebSocket Live</span>
+            </div>
+            <div id="live-violations-box" style="font-size: 0.875rem; max-height: 180px; overflow-y: auto; background: var(--surface-muted); padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border);">
+                <p style="color: var(--text-muted);">Đang kết nối kênh giám sát trực tuyến...</p>
+            </div>
+        </div>
+
+        <!-- BẢNG KẾT QUẢ CHI TIẾT TỪNG HỌC SINH -->
+        <div class="card" style="margin-bottom: 0;">
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 2px solid var(--border); padding: 0 0.5rem;">
+                <button type="button" class="tab-btn" id="tab-exam-submitted" style="padding: 0.6rem 1.2rem; border: none; background: transparent; font-weight: 700; cursor: pointer; border-bottom: 2px solid var(--primary); margin-bottom: -2px; color: var(--primary); font-size: 0.95rem;">
+                    Đã làm bài (<span id="count-exam-submitted">0</span>)
+                </button>
+                <button type="button" class="tab-btn" id="tab-exam-unsubmitted" style="padding: 0.6rem 1.2rem; border: none; background: transparent; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; color: var(--text-muted); font-size: 0.95rem;">
+                    Chưa thi / Chưa nộp (<span id="count-exam-unsubmitted">0</span>)
+                </button>
+            </div>
+
+            <div class="card-header">
+                <h2 class="card-title" id="exam-table-heading">Chi tiết kết quả thi từng học sinh</h2>
+            </div>
+            
+            <div class="table-responsive" id="exam-submitted-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Họ và Tên</th>
+                            <th>Email</th>
+                            <th>Điểm</th>
+                            <th id="th-col-5">Đúng / Sai / Bỏ</th>
+                            <th>Vi phạm</th>
+                            <th>Trạng thái</th>
+                            <th id="th-col-8">Chi tiết vi phạm</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-attempts-tbody">
+                        <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">Đang tải dữ liệu...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-responsive" id="exam-unsubmitted-wrap" style="display: none;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Họ và Tên</th>
+                            <th>Email</th>
+                            <th>Ngày tham gia lớp</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="exam-unsubmitted-tbody">
+                        <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">Đang tải dữ liệu...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { getExamStatistics, downloadExamCsv } from "../js/api/exam.js";
+        import { getCodeExamStatistics, downloadCodeExamCsv } from "../js/api/code-judge.js";
+        import { getClassDetail } from "../js/api/class.js";
+        import { drawScoreDistributionChart, drawQuestionStatsChart } from "../js/components/chart.js";
+        import { StompClient } from "../js/ws/stomp-client.js";
+        import { formatDateTime } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { httpClient } from "../js/api/client.js";
+        import { icon } from "../js/utils/icons.js";
+        import { registerLiveSync } from "../js/utils/live-sync.js";
+
+        document.getElementById("kpi-icon-1").innerHTML = icon("users");
+        document.getElementById("kpi-icon-2").innerHTML = icon("statistics");
+        document.getElementById("kpi-icon-3").innerHTML = icon("checkCircle");
+        document.getElementById("kpi-icon-4").innerHTML = icon("exams");
+        document.getElementById("btn-export-csv").innerHTML = `${icon("download")}<span>Xuất tệp CSV</span>`;
+        document.getElementById("btn-back").innerHTML = `${icon("arrowLeft")}<span>Quay lại</span>`;
+
+        let currentUser = null;
+        let stompClient = null;
+        let statsData = null;
+        let allStudentsInClass = [];
+        let unattemptedStudents = [];
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const examId = urlParams.get("examId");
+        const codeExamId = urlParams.get("codeExamId");
+        const isCodeExam = Boolean(codeExamId);
+
+        if (!examId && !codeExamId) {
+            window.location.href = "/pages/classes.html";
+        }
+
+        async function init() {
+            currentUser = await requireAuth(["TEACHER", "ADMIN"]);
+            if (!currentUser) return;
+            renderNavbar("statistics", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: isCodeExam ? "Thống kê bài thi lập trình" : "Thống kê kết quả thi" }
+                ]
+            });
+
+            if (isCodeExam) {
+                document.getElementById("label-pass-rate").textContent = "Tỷ lệ đạt (≥ 50%)";
+                document.getElementById("chart-dist-title").textContent = "Phổ điểm bài thi (Quy đổi thang 10)";
+                document.getElementById("chart-question-title").textContent = "Tỷ lệ đạt điểm tối đa từng bài code (%)";
+                document.getElementById("th-col-5").textContent = "Số bài AC";
+                document.getElementById("th-col-8").textContent = "Thời gian nộp";
+            }
+
+            document.getElementById("btn-export-csv").addEventListener("click", () => {
+                if (isCodeExam) downloadCodeExamCsv(codeExamId);
+                else downloadExamCsv(examId);
+            });
+            document.getElementById("btn-view-csv-web").addEventListener("click", handleViewCsvWeb);
+
+            setupTabs();
+            window.addEventListener("resize", renderCharts);
+
+            await loadStats();
+            setupLiveWebSocket();
+            registerLiveSync(() => loadStats(), { intervalMs: 15000 });
+        }
+
+        function setupTabs() {
+            const tabSub = document.getElementById("tab-exam-submitted");
+            const tabUnsub = document.getElementById("tab-exam-unsubmitted");
+            const subWrap = document.getElementById("exam-submitted-wrap");
+            const unsubWrap = document.getElementById("exam-unsubmitted-wrap");
+            const heading = document.getElementById("exam-table-heading");
+
+            tabSub.addEventListener("click", () => {
+                tabSub.style.borderBottomColor = "var(--primary)";
+                tabSub.style.color = "var(--primary)";
+                tabUnsub.style.borderBottomColor = "transparent";
+                tabUnsub.style.color = "var(--text-muted)";
+                subWrap.style.display = "block";
+                unsubWrap.style.display = "none";
+                heading.textContent = "Chi tiết kết quả thi từng học sinh";
+            });
+
+            tabUnsub.addEventListener("click", () => {
+                tabUnsub.style.borderBottomColor = "var(--primary)";
+                tabUnsub.style.color = "var(--primary)";
+                tabSub.style.borderBottomColor = "transparent";
+                tabSub.style.color = "var(--text-muted)";
+                subWrap.style.display = "none";
+                unsubWrap.style.display = "block";
+                heading.textContent = "Danh sách học sinh chưa tham gia thi / chưa nộp bài";
+            });
+        }
+
+        function renderCharts() {
+            if (!statsData) return;
+            if (statsData.scoreDistribution) {
+                drawScoreDistributionChart("scoreDistCanvas", statsData.scoreDistribution);
+            }
+            const qList = isCodeExam ? statsData.problemStats : statsData.questionStats;
+            if (qList) {
+                drawQuestionStatsChart("questionStatCanvas", qList);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                statsData = isCodeExam
+                    ? await getCodeExamStatistics(codeExamId)
+                    : await getExamStatistics(examId);
+
+                document.getElementById("stats-exam-title").textContent = `Thống kê: ${statsData.title}`;
+                document.getElementById("stat-submitted-count").textContent = `${statsData.submittedCount} / ${statsData.totalAttempts}`;
+                document.getElementById("stat-avg-score").textContent = isCodeExam && statsData.maxScore != null
+                    ? `${statsData.averageScore} / ${statsData.maxScore}`
+                    : statsData.averageScore;
+                document.getElementById("stat-min-max-score").textContent = `${statsData.highestScore} / ${statsData.lowestScore}`;
+                document.getElementById("stat-pass-rate").textContent = `${statsData.passRate}%`;
+
+                document.getElementById("btn-back").href = statsData.classId
+                    ? `/pages/class-detail.html?id=${statsData.classId}`
+                    : "/pages/classes.html";
+
+                if (statsData.classId) {
+                    try {
+                        const classDetail = await getClassDetail(statsData.classId);
+                        allStudentsInClass = classDetail.students || [];
+                    } catch (e) {
+                        console.error("Failed to load class detail", e);
+                    }
+                }
+
+                const attemptedIds = new Set((statsData.studentAttempts || []).map(a => a.studentId));
+                unattemptedStudents = allStudentsInClass.filter(s => !attemptedIds.has(s.id));
+
+                document.getElementById("count-exam-submitted").textContent = statsData.studentAttempts?.length || 0;
+                document.getElementById("count-exam-unsubmitted").textContent = unattemptedStudents.length;
+
+                renderCharts();
+                renderSubmittedAttempts();
+                renderUnattemptedStudents();
+            } catch (err) {
+                showToast("Lỗi tải thống kê: " + err.message, "error");
+            }
+        }
+
+        function renderSubmittedAttempts() {
+            const tbody = document.getElementById("student-attempts-tbody");
+            if (!statsData.studentAttempts || statsData.studentAttempts.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">Chưa có thí sinh nào tham gia làm bài.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = statsData.studentAttempts.map((s, idx) => {
+                let violationsDetail = "Không có";
+                if (s.violations && s.violations.length > 0) {
+                    violationsDetail = s.violations.map(v => `${formatDateTime(v.occurredAt)}: ${escapeHtml(v.type)}`).join("<br>");
+                }
+
+                const statusMap = {
+                    "SUBMITTED": "Đã nộp",
+                    "AUTO_SUBMITTED_TIMEOUT": "Hết giờ (Tự động)",
+                    "AUTO_SUBMITTED_VIOLATION": "Vi phạm (Tự động khóa)",
+                    "LOCKED_VIOLATION": "Vi phạm (Tự động khóa)",
+                    "IN_PROGRESS": "Đang làm bài"
+                };
+
+                const col4 = isCodeExam
+                    ? `<strong style="color: var(--primary-dark); font-size: 1rem;">${s.totalScore !== null ? s.totalScore : "-"} / ${s.maxScore ?? "-"}</strong>`
+                    : `<strong style="color: var(--primary-dark); font-size: 1rem;">${s.totalScore !== null ? s.totalScore : "-"}</strong>`;
+                const col5 = isCodeExam
+                    ? `${s.solvedProblemsCount ?? 0} / ${s.totalProblemsCount ?? 0} bài`
+                    : `${s.correctCount || 0} / ${s.wrongCount || 0} / ${s.unansweredCount || 0}`;
+                const col8 = isCodeExam
+                    ? (s.submittedAt ? formatDateTime(s.submittedAt) : "-")
+                    : violationsDetail;
+
+                const statusBadgeClass = s.status === "SUBMITTED"
+                    ? "badge-success"
+                    : ((s.status && (s.status.includes("AUTO") || s.status.includes("LOCKED"))) ? "badge-danger" : "badge-secondary");
+
+                return `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        <td><strong>${escapeHtml(s.studentName)}</strong></td>
+                        <td>${escapeHtml(s.studentEmail)}</td>
+                        <td>${col4}</td>
+                        <td>${col5}</td>
+                        <td>
+                            <span class="badge ${s.violationsCount > 0 ? "badge-danger" : "badge-success"}">
+                                ${s.violationsCount} lần
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge ${statusBadgeClass}">
+                                ${statusMap[s.status] || s.status}
+                            </span>
+                        </td>
+                        <td style="font-size: 0.775rem; color: var(--text-secondary);">${col8}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function renderUnattemptedStudents() {
+            const tbody = document.getElementById("exam-unsubmitted-tbody");
+            if (unattemptedStudents.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">Tất cả học sinh trong lớp đã tham gia thi!</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = unattemptedStudents.map((s, idx) => `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td><strong>${escapeHtml(s.fullName)}</strong></td>
+                    <td>${escapeHtml(s.email)}</td>
+                    <td>${s.joinedAt ? formatDateTime(s.joinedAt) : "-"}</td>
+                    <td><span class="badge badge-warning">Chưa nộp / Chưa thi</span></td>
+                </tr>
+            `).join("");
+        }
+
+        function parseCsvLine(line) {
+            const result = [];
+            let cur = "";
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (inQuotes) {
+                    if (ch === '"' && line[i + 1] === '"') {
+                        cur += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else {
+                        cur += ch;
+                    }
+                } else {
+                    if (ch === '"') inQuotes = true;
+                    else if (ch === ',') { result.push(cur.trim()); cur = ""; }
+                    else cur += ch;
+                }
+            }
+            result.push(cur.trim());
+            return result;
+        }
+
+        async function handleViewCsvWeb() {
+            try {
+                showToast("Đang tải dữ liệu bảng điểm...", "info");
+                const csvUrl = isCodeExam
+                    ? `/api/code-judge/exams/${codeExamId}/export-csv`
+                    : `/api/exams/${examId}/export-csv`;
+                const res = await httpClient(csvUrl);
+                let text = "";
+                if (res instanceof Blob) {
+                    text = await res.text();
+                } else if (typeof res === "string") {
+                    text = res;
+                } else {
+                    text = JSON.stringify(res);
+                }
+                text = text.replace(/^\uFEFF/, "");
+
+                const lines = text.split("\n").filter(l => l.trim().length > 0);
+                if (lines.length === 0) {
+                    showToast("Chưa có dữ liệu kết quả nào.", "warning");
+                    return;
+                }
+
+                const headers = parseCsvLine(lines[0]);
+                const rows = lines.slice(1).map(line => parseCsvLine(line));
+
+                const tableHtml = `
+                    <div style="max-height: 55vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius);">
+                        <table class="table">
+                            <thead>
+                                <tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr>
+                            </thead>
+                            <tbody>
+                                ${rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                const backdrop = document.createElement("div");
+                backdrop.className = "modal-backdrop";
+                backdrop.setAttribute("role", "dialog");
+                backdrop.setAttribute("aria-modal", "true");
+                backdrop.innerHTML = `
+                    <div class="modal-content" style="max-width: 860px; width: 92%;">
+                        <div class="card-header">
+                            <h3 class="card-title">Bảng điểm kết quả thi</h3>
+                            <button type="button" class="btn-icon btn-close-x" aria-label="Đóng">${icon("x")}</button>
+                        </div>
+                        <div style="margin: 1rem 0;">${tableHtml}</div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary btn-close-modal">Đóng</button>
+                            <button type="button" class="btn btn-primary btn-download-modal">Tải tệp CSV</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(backdrop);
+
+                backdrop.querySelector(".btn-close-modal").onclick = () => backdrop.remove();
+                backdrop.querySelector(".btn-close-x").onclick = () => backdrop.remove();
+                backdrop.querySelector(".btn-download-modal").onclick = () => {
+                    if (isCodeExam) downloadCodeExamCsv(codeExamId);
+                    else downloadExamCsv(examId);
+                };
+                backdrop.onclick = (e) => { if (e.target === backdrop) backdrop.remove(); };
+            } catch (err) {
+                showToast("Lỗi khi mở bảng điểm: " + err.message, "error");
+            }
+        }
+
+        function setupLiveWebSocket() {
+            stompClient = new StompClient();
+            stompClient.connect();
+
+            const liveBox = document.getElementById("live-violations-box");
+            liveBox.innerHTML = '<p style="color: var(--success); font-weight: 600;">Hệ thống đang kết nối và lắng nghe sự kiện phòng thi...</p>';
+
+            const topic = isCodeExam
+                ? `/topic/code-exam.${codeExamId}.violations`
+                : `/topic/exam.${examId}.violations`;
+            stompClient.subscribe(topic, (event) => {
+                showToast(`Phát hiện vi phạm: ${event.studentName} [${event.violationType}]`, "error");
+
+                const entry = document.createElement("div");
+                entry.style = "padding: 0.5rem 0; border-bottom: 1px solid var(--border);";
+                entry.innerHTML = `
+                    <span class="badge badge-danger" style="margin-right: 0.4rem;">VI PHẠM</span>
+                    <strong>${escapeHtml(event.studentName)}</strong> —
+                    <span>${escapeHtml(event.violationType)}: ${escapeHtml(event.details)}</span>
+                    <span style="color: var(--text-muted); font-size: 0.8rem;">(Lần ${event.currentViolationsCount}/${event.maxViolations})</span>
+                    ${event.autoSubmitted ? `<strong style="color: var(--danger);"> [TỰ ĐỘNG NỘP BÀI]</strong>` : ""}
+                `;
+                liveBox.insertBefore(entry, liveBox.firstChild);
+
+                loadStats();
+            });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+</html>

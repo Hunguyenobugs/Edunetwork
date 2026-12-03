@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phòng thi trực tuyến - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body style="user-select: none;">
+    <!-- MÀN HÌNH 1: XÁC NHẬN QUY CHẾ THI -->
+    <div id="screen-rules" class="container" style="max-width: 680px; margin-top: 3rem;">
+        <div class="card">
+            <div class="card-header">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <span class="stat-icon" id="rules-shield-icon"></span>
+                    <h1 class="card-title" id="rule-exam-title" style="font-size: 1.25rem;">Xác nhận quy chế phòng thi trực tuyến</h1>
+                </div>
+            </div>
+            <div style="font-size: 0.95rem; line-height: 1.65; color: var(--text-secondary); margin-bottom: 1.75rem;">
+                <p style="font-weight: 600; color: var(--text-main);">Lưu ý trước khi bắt đầu làm bài:</p>
+                <ul style="margin-left: 1.35rem; margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem;">
+                    <li>Khi nhấn "Bắt đầu làm bài", trình duyệt sẽ yêu cầu chuyển sang chế độ <strong>Toàn màn hình (Fullscreen)</strong> nếu kỳ thi bật giám sát.</li>
+                    <li>Hệ thống sử dụng các API trình duyệt (Fullscreen, Page Visibility, Window Focus, phím tắt và kiểm tra đa màn hình) để ghi nhận các sự kiện bất thường trong phạm vi trình duyệt.</li>
+                    <li>Tránh thoát toàn màn hình, chuyển tab, thu nhỏ cửa sổ hoặc sử dụng màn hình phụ trong thời gian làm bài.</li>
+                    <li>Nếu vượt quá số lần ghi nhận vi phạm tối đa, hệ thống sẽ tự động khóa và nộp bài thi.</li>
+                    <li>Mỗi lần chọn đáp án đều được tự động lưu nháp về máy chủ.</li>
+                </ul>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+                <a id="btn-cancel-exam" href="#" class="btn btn-secondary">Quay lại</a>
+                <button type="button" id="btn-confirm-start" class="btn btn-primary btn-lg">Tôi đã hiểu &amp; Bắt đầu làm bài</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 2: PHÒNG THI TRỰC TUYẾN (DISTRACTION-MINIMIZED) -->
+    <div id="screen-exam" style="display: none;">
+        <header class="exam-topbar">
+            <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+                <span class="brand-mark" id="exam-brand-logo"></span>
+                <div style="min-width: 0;">
+                    <div id="exam-topbar-title" style="font-weight: 700; font-size: 0.975rem; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Phòng thi trực tuyến</div>
+                    <div style="font-size: 0.775rem; color: var(--text-muted);" id="exam-progress-text">Câu 1</div>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.85rem;">
+                <span id="auto-save-indicator" class="badge badge-success">Đã lưu nháp</span>
+            </div>
+        </header>
+
+        <div class="container-fluid">
+            <div class="exam-layout">
+                <!-- CỘT TRÁI: NỘI DUNG CÂU HỎI -->
+                <div class="exam-main">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.85rem; margin-bottom: 1.5rem;">
+                        <h2 id="question-header" style="font-size: 1.2rem; font-weight: 800; color: var(--primary-dark);">Câu hỏi 1</h2>
+                        <span id="question-score" class="badge badge-secondary tabular-nums">1.0 điểm</span>
+                    </div>
+
+                    <div id="question-content" style="font-size: 1.075rem; line-height: 1.7; margin-bottom: 1.75rem; color: var(--text-main);">
+                        Đang tải nội dung câu hỏi...
+                    </div>
+
+                    <div id="options-container" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+                        <button type="button" id="btn-prev-question" class="btn btn-secondary">Câu trước</button>
+                        <button type="button" id="btn-next-question" class="btn btn-secondary">Câu tiếp theo</button>
+                    </div>
+                </div>
+
+                <!-- CỘT PHẢI: ĐỒNG HỒ VÀ BẢNG CÂU HỎI -->
+                <aside class="exam-sidebar">
+                    <div class="timer-box">
+                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.25rem; font-weight: 600;">Thời gian còn lại</div>
+                        <div id="exam-timer" class="timer-value">00:00</div>
+                    </div>
+
+                    <div id="violation-banner" class="violation-banner">
+                        Vi phạm ghi nhận: <span id="violation-count" class="tabular-nums">0</span> / <span id="max-violations-count" class="tabular-nums">3</span>
+                    </div>
+
+                    <div>
+                        <h3 style="font-size: 0.875rem; font-weight: 700; color: var(--text-secondary);">Danh sách câu hỏi</h3>
+                        <div id="question-palette" class="question-palette"></div>
+                    </div>
+
+                    <div style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+                        <button type="button" id="btn-submit-exam" class="btn btn-danger btn-block btn-lg">Nộp bài thi</button>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERLAY KHÓA MÀN HÌNH KHI THOÁT FULLSCREEN -->
+    <div id="fullscreen-lock-overlay" style="display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 1.5rem;">
+        <div class="card" style="max-width: 480px; width: 100%; text-align: center; padding: 2.25rem 1.75rem;">
+            <div class="empty-state-icon" id="lock-warning-icon" style="background: var(--danger-bg); color: var(--danger); margin: 0 auto 1rem auto;"></div>
+            <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--danger); margin-bottom: 0.6rem;">Yêu cầu chế độ Toàn màn hình</h2>
+            <p style="font-size: 0.925rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">
+                Bạn đã thoát chế độ toàn màn hình và hệ thống đã ghi nhận vi phạm. Bạn <strong>phải quay lại chế độ Toàn màn hình</strong> mới có thể tiếp tục làm bài thi.
+            </p>
+            <button type="button" id="btn-reenter-fullscreen" class="btn btn-primary btn-lg btn-block">Vào lại Toàn màn hình để thi tiếp</button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 3: KẾT QUẢ THI -->
+    <div id="screen-result" class="container" style="max-width: 600px; display: none; margin-top: 3.5rem;">
+        <div class="card" style="text-align: center; padding: 3rem 2rem;">
+            <div class="empty-state-icon" id="result-check-icon" style="background: var(--success-bg); color: var(--success); margin-bottom: 1rem;"></div>
+            <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.5rem;" id="result-title">Hoàn thành bài thi</h2>
+            <p id="result-subtitle" style="color: var(--text-muted); margin-bottom: 1.75rem; font-size: 0.975rem;">Bài thi của bạn đã được nộp và ghi nhận thành công trên hệ thống.</p>
+
+            <div id="score-box" style="margin: 1.5rem 0; padding: 1.75rem; background: var(--primary-light); border-radius: var(--radius-lg); border: 1px solid var(--primary-subtle); display: none;">
+                <div style="font-size: 0.85rem; color: var(--primary-dark); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Điểm số của bạn</div>
+                <div id="final-score" class="tabular-nums" style="font-size: 3.25rem; font-weight: 800; color: var(--primary); margin: 0.5rem 0; line-height: 1;">-</div>
+                <div id="score-details" style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 0.5rem;"></div>
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <a id="btn-return-class" href="#" class="btn btn-primary btn-lg">Quay về trang lớp học</a>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { startExam, saveDraft, submitExam } from "../js/api/exam.js";
+        import { ProctorManager } from "../js/proctor/proctor.js";
+        import { formatTimeRemaining } from "../js/utils/date.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { showModal } from "../js/components/modal.js";
+        import { icon } from "../js/utils/icons.js";
+
+        document.getElementById("rules-shield-icon").innerHTML = icon("shield");
+        document.getElementById("exam-brand-logo").innerHTML = icon("logo");
+        document.getElementById("result-check-icon").innerHTML = icon("checkCircle");
+        document.getElementById("lock-warning-icon").innerHTML = icon("alertTriangle");
+        document.getElementById("btn-prev-question").innerHTML = `${icon("chevronLeft")}<span>Câu trước</span>`;
+        document.getElementById("btn-next-question").innerHTML = `<span>Câu tiếp theo</span>${icon("chevronRight")}`;
+
+        let currentUser = null;
+        let proctorManager = null;
+        let examData = null;
+        let currentQuestionIndex = 0;
+        let answersMap = {};
+        let remainingSeconds = 0;
+        let timerInterval = null;
+        let isExamFinished = false;
+        let warnedLowTime = false;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const examId = urlParams.get("id");
+        let resolvedClassId = urlParams.get("classId");
+
+        if (!examId) {
+            window.location.href = "/pages/classes.html";
+        }
+
+        async function init() {
+            currentUser = await requireAuth(["STUDENT", "ADMIN"]);
+            if (!currentUser) return;
+
+            document.getElementById("btn-cancel-exam").href = resolvedClassId
+                ? `/pages/class-detail.html?id=${resolvedClassId}`
+                : `/pages/classes.html`;
+
+            document.getElementById("btn-confirm-start").addEventListener("click", startExamSession);
+            document.getElementById("btn-reenter-fullscreen").addEventListener("click", async () => {
+                if (proctorManager) {
+                    await proctorManager.enterFullscreen();
+                    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+                    if (isFs) {
+                        document.getElementById("fullscreen-lock-overlay").style.display = "none";
+                    }
+                }
+            });
+            document.getElementById("btn-prev-question").addEventListener("click", () => navigateQuestion(-1));
+            document.getElementById("btn-next-question").addEventListener("click", () => navigateQuestion(1));
+            document.getElementById("btn-submit-exam").addEventListener("click", handleManualSubmit);
+        }
+
+        async function startExamSession() {
+            const btn = document.getElementById("btn-confirm-start");
+            btn.disabled = true;
+            btn.textContent = "Đang khởi tạo...";
+
+            try {
+                examData = await startExam(examId);
+
+                if (examData.classId) {
+                    resolvedClassId = examData.classId;
+                }
+                if (examData.title) {
+                    document.getElementById("exam-topbar-title").textContent = examData.title;
+                }
+
+                answersMap = examData.savedAnswers || {};
+                remainingSeconds = examData.remainingSeconds;
+
+                if (examData.enableProctoring) {
+                    proctorManager = new ProctorManager(
+                        examId,
+                        examData.maxViolations,
+                        onViolationReported,
+                        onAutoSubmitTriggered,
+                        (isFullscreen) => {
+                            if (isExamFinished) return;
+                            const overlay = document.getElementById("fullscreen-lock-overlay");
+                            overlay.style.display = isFullscreen ? "none" : "flex";
+                        }
+                    );
+                    await proctorManager.enterFullscreen();
+                    await proctorManager.startMonitoring();
+                    const isFsNow = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+                    if (!isFsNow) {
+                        document.getElementById("fullscreen-lock-overlay").style.display = "flex";
+                    }
+                }
+
+                document.getElementById("screen-rules").style.display = "none";
+                document.getElementById("screen-exam").style.display = "block";
+
+                document.getElementById("max-violations-count").textContent = examData.maxViolations;
+                document.getElementById("violation-count").textContent = examData.currentViolations;
+
+                renderPalette();
+                displayQuestion(0);
+                startTimer();
+            } catch (err) {
+                showToast("Không thể bắt đầu bài thi: " + err.message, "error");
+                btn.disabled = false;
+                btn.textContent = "Tôi đã hiểu & Bắt đầu làm bài";
+            }
+        }
+
+        function onViolationReported(event) {
+            if (isExamFinished) return;
+            document.getElementById("violation-count").textContent = event.currentViolationsCount;
+            showToast(`Cảnh báo vi phạm (${event.currentViolationsCount}/${event.maxViolations}): ${event.details}`, "error");
+
+            const banner = document.getElementById("violation-banner");
+            banner.style.backgroundColor = "var(--danger)";
+            banner.style.color = "#ffffff";
+            setTimeout(() => {
+                banner.style.backgroundColor = "var(--danger-bg)";
+                banner.style.color = "var(--danger)";
+            }, 1000);
+        }
+
+        function onAutoSubmitTriggered(event) {
+            if (isExamFinished) return;
+            isExamFinished = true;
+            document.getElementById("fullscreen-lock-overlay").style.display = "none";
+            if (timerInterval) clearInterval(timerInterval);
+            if (proctorManager) proctorManager.stopMonitoring();
+            showToast(`Vượt quá ngưỡng vi phạm (${event.maxViolations} lần). Hệ thống đã tự động nộp bài.`, "error");
+            finishExamFlow("Bạn đã đạt ngưỡng vi phạm tối đa. Bài thi đã tự động khóa và nộp.", null, resolvedClassId);
+        }
+
+        function startTimer() {
+            updateTimerDisplay();
+            timerInterval = setInterval(() => {
+                remainingSeconds--;
+                updateTimerDisplay();
+
+                if (remainingSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeOutSubmit();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const timerEl = document.getElementById("exam-timer");
+            timerEl.textContent = formatTimeRemaining(remainingSeconds);
+            if (remainingSeconds < 300) {
+                timerEl.style.color = "var(--danger)";
+                if (!warnedLowTime && remainingSeconds > 0) {
+                    warnedLowTime = true;
+                    showToast("Còn dưới 5 phút làm bài. Hãy kiểm tra lại các câu trả lời.", "warning");
+                }
+            }
+        }
+
+        function renderPalette() {
+            const palette = document.getElementById("question-palette");
+            palette.innerHTML = examData.questions.map((q, idx) => {
+                const isAnswered = answersMap[q.id] !== undefined;
+                return `
+                    <button type="button" class="palette-btn ${isAnswered ? "answered" : ""} ${idx === currentQuestionIndex ? "current" : ""}" data-idx="${idx}">
+                        ${idx + 1}
+                    </button>
+                `;
+            }).join("");
+
+            palette.querySelectorAll(".palette-btn").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    const idx = parseInt(e.currentTarget.getAttribute("data-idx"), 10);
+                    displayQuestion(idx);
+                });
+            });
+        }
+
+        function displayQuestion(index) {
+            if (index < 0 || index >= examData.questions.length) return;
+            currentQuestionIndex = index;
+
+            const q = examData.questions[index];
+            const total = examData.questions.length;
+            const answeredCount = Object.keys(answersMap).length;
+
+            document.getElementById("question-header").textContent = `Câu hỏi ${index + 1} / ${total}`;
+            document.getElementById("exam-progress-text").textContent = `Đã trả lời ${answeredCount}/${total} câu`;
+            document.getElementById("question-score").textContent = `${q.score || 1.0} điểm`;
+            document.getElementById("question-content").textContent = q.content;
+
+            const optionsContainer = document.getElementById("options-container");
+            const selectedOptId = answersMap[q.id];
+
+            optionsContainer.innerHTML = q.options.map(opt => `
+                <div class="option-item ${selectedOptId === opt.id ? "selected" : ""}" data-opt-id="${opt.id}" role="button" tabindex="0">
+                    <strong style="width: 22px; font-family: var(--font-mono); color: var(--primary-dark);">${opt.optionLabel}.</strong>
+                    <span>${escapeHtml(opt.content)}</span>
+                </div>
+            `).join("");
+
+            optionsContainer.querySelectorAll(".option-item").forEach(item => {
+                const choose = () => {
+                    const optId = parseInt(item.getAttribute("data-opt-id"), 10);
+                    selectOption(q.id, optId);
+                };
+                item.addEventListener("click", choose);
+                item.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        choose();
+                    }
+                });
+            });
+
+            document.getElementById("btn-prev-question").disabled = (index === 0);
+            document.getElementById("btn-next-question").disabled = (index === total - 1);
+
+            renderPalette();
+        }
+
+        async function selectOption(questionId, optionId) {
+            answersMap[questionId] = optionId;
+            displayQuestion(currentQuestionIndex);
+
+            const indicator = document.getElementById("auto-save-indicator");
+            indicator.textContent = "Đang lưu...";
+            indicator.className = "badge badge-secondary";
+
+            try {
+                await saveDraft(examId, questionId, optionId);
+                indicator.textContent = "Đã lưu nháp";
+                indicator.className = "badge badge-success";
+            } catch (err) {
+                indicator.textContent = "Lỗi lưu nháp";
+                indicator.className = "badge badge-danger";
+            }
+        }
+
+        function navigateQuestion(offset) {
+            displayQuestion(currentQuestionIndex + offset);
+        }
+
+        function handleManualSubmit() {
+            const answeredCount = Object.keys(answersMap).length;
+            const totalCount = examData.questions.length;
+
+            const confirmMsg = answeredCount < totalCount
+                ? `Bạn mới hoàn thành ${answeredCount}/${totalCount} câu hỏi. Bạn có chắc chắn muốn nộp bài ngay bây giờ?`
+                : `Bạn đã hoàn thành tất cả ${totalCount} câu hỏi. Xác nhận nộp bài thi?`;
+
+            showModal({
+                title: "Xác nhận nộp bài thi",
+                body: confirmMsg,
+                confirmText: "Nộp bài ngay",
+                cancelText: "Tiếp tục làm bài",
+                variant: "danger",
+                onConfirm: () => doSubmitExam()
+            });
+        }
+
+        async function handleTimeOutSubmit() {
+            if (isExamFinished) return;
+            showToast("Hết thời gian làm bài! Hệ thống tự động thu bài.", "warning");
+            await doSubmitExam();
+        }
+
+        async function doSubmitExam() {
+            if (isExamFinished) return;
+            isExamFinished = true;
+
+            if (timerInterval) clearInterval(timerInterval);
+            if (proctorManager) {
+                proctorManager.stopMonitoring();
+            }
+
+            try {
+                const res = await submitExam(examId);
+                if (res && res.classId) {
+                    resolvedClassId = res.classId;
+                }
+                finishExamFlow("Bạn đã nộp bài thi thành công!", res.myScore, resolvedClassId);
+            } catch (err) {
+                finishExamFlow("Bài thi đã được ghi nhận trên hệ thống.", null, resolvedClassId);
+            }
+        }
+
+        function finishExamFlow(message, score, classId) {
+            isExamFinished = true;
+            document.getElementById("screen-exam").style.display = "none";
+            document.getElementById("screen-rules").style.display = "none";
+            document.getElementById("screen-result").style.display = "block";
+
+            document.getElementById("result-subtitle").textContent = message;
+
+            if (score !== null && score !== undefined) {
+                document.getElementById("score-box").style.display = "block";
+                document.getElementById("final-score").textContent = `${score} / 10.00`;
+            }
+
+            const targetClassId = classId || resolvedClassId || (examData && examData.classId);
+            const returnBtn = document.getElementById("btn-return-class");
+            returnBtn.href = targetClassId ? `/pages/class-detail.html?id=${targetClassId}` : "/pages/classes.html";
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tạo đề thi trắc nghiệm - EDUNETWORK</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app-navbar"></div>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Tạo đề thi trắc nghiệm trực tuyến</h1>
+                <p class="page-subtitle">Thiết lập cấu hình giám sát phòng thi và ngân hàng câu hỏi</p>
+            </div>
+            <div class="page-actions">
+                <a id="btn-back" href="#" class="btn btn-secondary btn-sm">Quay lại lớp học</a>
+            </div>
+        </div>
+
+        <div id="alert-box" style="display: none;" class="alert alert-danger"></div>
+
+        <form id="exam-form">
+            <!-- CẤU HÌNH ĐỀ THI -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Thông tin và cấu hình kỳ thi</h2>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="examTitle">Tiêu đề đề thi</label>
+                    <input type="text" id="examTitle" class="form-control" required placeholder="Ví dụ: Kiểm tra giữa kỳ môn Lập Trình Mạng">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="examDesc">Mô tả / Quy chế phòng thi</label>
+                    <textarea id="examDesc" class="form-control" rows="2" placeholder="Lưu ý quy chế thi cho thí sinh trước khi làm bài"></textarea>
+                </div>
+
+                <div class="grid grid-cols-3">
+                    <div class="form-group">
+                        <label class="form-label" for="durationMinutes">Thời gian làm bài (phút)</label>
+                        <input type="number" id="durationMinutes" class="form-control" required value="45" min="1" max="180">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="startTime">Thời điểm mở đề thi</label>
+                        <input type="datetime-local" id="startTime" class="form-control" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="endTime">Thời điểm đóng đề thi</label>
+                        <input type="datetime-local" id="endTime" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2" style="margin-top: 0.5rem; background: var(--surface-muted); padding: 1.25rem; border-radius: var(--radius); border: 1px solid var(--border);">
+                    <div>
+                        <h3 style="font-size: 0.925rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-main);">Tùy chọn xáo trộn &amp; hiển thị</h3>
+                        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <input type="checkbox" id="shuffleQuestions" checked style="accent-color: var(--primary);">
+                                <span>Xáo trộn thứ tự câu hỏi ngẫu nhiên</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <input type="checkbox" id="shuffleOptions" checked style="accent-color: var(--primary);">
+                                <span>Xáo trộn thứ tự các đáp án (A, B, C, D)</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <input type="checkbox" id="showScoreImmediately" checked style="accent-color: var(--primary);">
+                                <span>Cho phép thí sinh xem điểm ngay sau khi nộp bài</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 style="font-size: 0.925rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-main);">Giám sát phòng thi (Proctoring)</h3>
+                        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <input type="checkbox" id="enableProctoring" checked style="accent-color: var(--primary);">
+                                <span>Bật giám sát tự động (Toàn màn hình, Chuyển tab, Mất tiêu điểm, Nhiều màn hình)</span>
+                            </label>
+                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
+                                <span style="font-size: 0.875rem;">Số lần vi phạm tối đa trước khi tự động nộp:</span>
+                                <input type="number" id="maxViolations" class="form-control" value="3" min="1" max="10" style="width: 75px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PHẦN CÂU HỎI -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Danh sách câu hỏi và đáp án (<span id="question-count-badge" class="tabular-nums">1</span>)</h2>
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <button type="button" id="btn-from-bank" class="btn btn-secondary btn-sm">Lấy từ ngân hàng đề</button>
+                        <button type="button" id="btn-import-file" class="btn btn-secondary btn-sm">Import từ Word / PDF</button>
+                        <button type="button" id="btn-add-question" class="btn btn-primary btn-sm">Thêm câu hỏi</button>
+                    </div>
+                </div>
+
+                <!-- KHU VỰC LẤY NGẪU NHIÊN TỪ NGÂN HÀNG ĐỀ -->
+                <div id="bank-panel" style="display: none; padding: 1.25rem; background: var(--primary-light); border-radius: var(--radius); margin-bottom: 1.25rem; border: 1px dashed var(--primary);">
+                    <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.4rem; color: var(--primary-dark);">Lấy ngẫu nhiên từ ngân hàng câu hỏi của lớp</h3>
+                    <p id="bank-count-info" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.85rem;">Đang kiểm tra ngân hàng câu hỏi...</p>
+                    <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                        <label for="bank-random-count" style="font-size: 0.85rem; font-weight: 600;">Số lượng câu:</label>
+                        <input type="number" id="bank-random-count" class="form-control" value="10" min="1" style="width: 95px;">
+                        <select id="bank-draw-mode" class="form-control" style="width: auto;">
+                            <option value="replace">Thay thế danh sách hiện tại</option>
+                            <option value="append">Thêm vào danh sách hiện tại</option>
+                        </select>
+                        <button type="button" id="btn-draw-bank" class="btn btn-primary btn-sm">Bốc ngẫu nhiên</button>
+                        <button type="button" id="btn-cancel-bank" class="btn btn-secondary btn-sm">Đóng</button>
+                    </div>
+                </div>
+
+                <!-- KHU VỰC IMPORT FILE -->
+                <div id="import-panel" style="display: none; padding: 1.25rem; background: var(--surface-muted); border-radius: var(--radius); margin-bottom: 1.25rem; border: 1px dashed var(--border-hover);">
+                    <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-main);">Tải lên đề thi từ tệp Word (.docx), PDF (.pdf) hoặc TXT</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.85rem;">
+                        Cấu trúc quy ước: "Câu 1: Nội dung câu hỏi... A. ... B. ... Đáp án: A".
+                        <button type="button" id="btn-download-sample" class="btn btn-secondary btn-sm" style="margin-left: 0.5rem;">Tải tệp mẫu .txt</button>
+                    </p>
+                    <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                        <input type="file" id="exam-import-file" class="form-control" accept=".docx,.pdf,.txt" style="max-width: 350px;">
+                        <button type="button" id="btn-process-import" class="btn btn-primary btn-sm">Xem trước (Preview)</button>
+                        <button type="button" id="btn-cancel-import" class="btn btn-secondary btn-sm">Đóng</button>
+                    </div>
+                </div>
+
+                <div id="questions-container" style="display: flex; flex-direction: column; gap: 1rem;"></div>
+
+                <div style="margin-top: 1.75rem; display: flex; justify-content: flex-end; gap: 0.65rem; border-top: 1px solid var(--border); padding-top: 1.25rem; flex-wrap: wrap;">
+                    <button type="button" id="btn-save-draft" class="btn btn-secondary btn-lg">Lưu bản nháp</button>
+                    <button type="submit" id="btn-publish-exam" class="btn btn-primary btn-lg">Xác nhận tạo đề thi</button>
+                </div>
+            </div>
+        </form>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from "../js/utils/auth-guard.js";
+        import { renderNavbar } from "../js/components/navbar.js";
+        import { createExam, previewExamFile } from "../js/api/exam.js";
+        import { listQuestionBank, getRandomQuestionsFromBank } from "../js/api/question-bank.js";
+        import { showToast } from "../js/utils/toast.js";
+        import { icon } from "../js/utils/icons.js";
+
+        let currentUser = null;
+        let questionsData = [];
+        let bankTotalCount = 0;
+
+        document.getElementById("btn-back").innerHTML = `${icon("arrowLeft")}<span>Quay lại lớp học</span>`;
+        document.getElementById("btn-from-bank").innerHTML = `${icon("fileText")}<span>Lấy từ ngân hàng đề</span>`;
+        document.getElementById("btn-import-file").innerHTML = `${icon("upload")}<span>Import từ Word / PDF</span>`;
+        document.getElementById("btn-add-question").innerHTML = `${icon("plus")}<span>Thêm câu hỏi</span>`;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const classId = urlParams.get("classId");
+
+        if (!classId) {
+            window.location.href = "/pages/classes.html";
+        }
+
+        async function init() {
+            currentUser = await requireAuth(["TEACHER", "ADMIN"]);
+            if (!currentUser) return;
+            renderNavbar("exams", {
+                breadcrumbs: [
+                    { label: "Edunetwork", href: "/pages/dashboard.html" },
+                    { label: "Lớp học", href: `/pages/class-detail.html?id=${classId}` },
+                    { label: "Tạo đề thi" }
+                ]
+            });
+
+            document.getElementById("btn-back").href = `/pages/class-detail.html?id=${classId}`;
+
+            const now = new Date();
+            const future = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+            document.getElementById("startTime").value = toDatetimeLocal(now);
+            document.getElementById("endTime").value = toDatetimeLocal(future);
+
+            addQuestion({
+                questionOrder: 1,
+                content: "",
+                score: 2.0,
+                options: [
+                    { optionLabel: "A", content: "", correct: true },
+                    { optionLabel: "B", content: "", correct: false },
+                    { optionLabel: "C", content: "", correct: false },
+                    { optionLabel: "D", content: "", correct: false }
+                ]
+            });
+
+            setupEventListeners();
+            loadBankInfo();
+        }
+
+        async function loadBankInfo() {
+            const infoEl = document.getElementById("bank-count-info");
+            const countInput = document.getElementById("bank-random-count");
+            try {
+                const list = await listQuestionBank(classId);
+                bankTotalCount = Array.isArray(list) ? list.length : 0;
+                if (bankTotalCount === 0) {
+                    infoEl.textContent = "Ngân hàng câu hỏi của lớp hiện đang trống. Hãy thêm câu hỏi trong tab Ngân hàng câu hỏi của lớp.";
+                    countInput.value = 1;
+                    countInput.max = 1;
+                } else {
+                    infoEl.textContent = `Hiện có ${bankTotalCount} câu hỏi trong ngân hàng của lớp. Chọn số lượng câu muốn bốc ngẫu nhiên:`;
+                    countInput.max = bankTotalCount;
+                    countInput.value = Math.min(10, bankTotalCount);
+                }
+            } catch (e) {
+                infoEl.textContent = "Không thể tải thông tin ngân hàng câu hỏi.";
+            }
+        }
+
+        function setupEventListeners() {
+            document.getElementById("btn-add-question").addEventListener("click", () => {
+                addQuestion({
+                    questionOrder: questionsData.length + 1,
+                    content: "",
+                    score: 1.0,
+                    options: [
+                        { optionLabel: "A", content: "", correct: true },
+                        { optionLabel: "B", content: "", correct: false },
+                        { optionLabel: "C", content: "", correct: false },
+                        { optionLabel: "D", content: "", correct: false }
+                    ]
+                });
+            });
+
+            document.getElementById("btn-from-bank").addEventListener("click", () => {
+                document.getElementById("bank-panel").style.display = "block";
+                loadBankInfo();
+            });
+
+            document.getElementById("btn-cancel-bank").addEventListener("click", () => {
+                document.getElementById("bank-panel").style.display = "none";
+            });
+
+            document.getElementById("btn-draw-bank").addEventListener("click", async () => {
+                const count = parseInt(document.getElementById("bank-random-count").value, 10);
+                const mode = document.getElementById("bank-draw-mode").value;
+                if (!count || count < 1) {
+                    showToast("Vui lòng nhập số lượng câu hỏi hợp lệ.", "warning");
+                    return;
+                }
+                try {
+                    const drawn = await getRandomQuestionsFromBank(classId, count);
+                    if (mode === "replace") {
+                        questionsData = drawn;
+                    } else {
+                        const existingContents = new Set(questionsData.map(q => (q.content || "").trim()));
+                        const nonEmpty = questionsData.filter(q => (q.content || "").trim() !== "");
+                        const appended = drawn.filter(q => !existingContents.has((q.content || "").trim()));
+                        questionsData = [...nonEmpty, ...appended];
+                    }
+                    renderQuestions();
+                    showToast(`Đã lấy ngẫu nhiên ${drawn.length} câu hỏi từ ngân hàng!`, "success");
+                    document.getElementById("bank-panel").style.display = "none";
+                } catch (err) {
+                    showToast(err.message || "Không thể lấy câu hỏi từ ngân hàng", "error");
+                }
+            });
+
+            document.getElementById("btn-import-file").addEventListener("click", () => {
+                document.getElementById("import-panel").style.display = "block";
+            });
+
+            document.getElementById("btn-cancel-import").addEventListener("click", () => {
+                document.getElementById("import-panel").style.display = "none";
+            });
+
+            document.getElementById("btn-download-sample").addEventListener("click", () => {
+                const sampleText = "Cau 1: Giao thuc nao dam bao truyen tin tin cay tren Internet?\nA. TCP\nB. UDP\nC. ICMP\nD. IP\nDap an: A\n\nCau 2: Cong mac dinh cua giao thuc WSS la bao nhieu?\nA. 80\nB. 8080\nC. 443\nD. 22\nDap an: C\n";
+                const blob = new Blob([sampleText], { type: "text/plain;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "de_thi_mau.txt";
+                a.click();
+            });
+
+            document.getElementById("btn-process-import").addEventListener("click", async () => {
+                const fileInput = document.getElementById("exam-import-file");
+                if (fileInput.files.length === 0) {
+                    showToast("Vui lòng chọn tệp trước khi nhấn xem trước.", "warning");
+                    return;
+                }
+
+                try {
+                    const parsedQuestions = await previewExamFile(fileInput.files[0]);
+                    questionsData = parsedQuestions;
+                    renderQuestions();
+                    showToast(`Tải lên thành công ${parsedQuestions.length} câu hỏi!`, "success");
+                    document.getElementById("import-panel").style.display = "none";
+                } catch (err) {
+                    showToast("Lỗi khi đọc tệp đề thi: " + err.message, "error");
+                }
+            });
+
+            document.getElementById("exam-form").addEventListener("submit", (e) => {
+                e.preventDefault();
+                saveExam("PUBLISHED");
+            });
+
+            document.getElementById("btn-save-draft").addEventListener("click", () => {
+                saveExam("DRAFT");
+            });
+        }
+
+        function addQuestion(q) {
+            questionsData.push(q);
+            renderQuestions();
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById("questions-container");
+            document.getElementById("question-count-badge").textContent = String(questionsData.length);
+            container.innerHTML = "";
+
+            questionsData.forEach((q, qIdx) => {
+                q.questionOrder = qIdx + 1;
+                const qElem = document.createElement("div");
+                qElem.style = "padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);";
+
+                let optionsHtml = "";
+                q.options.forEach((opt, optIdx) => {
+                    optionsHtml += `
+                        <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.5rem;">
+                            <input type="radio" name="correct_opt_${qIdx}" ${opt.correct ? "checked" : ""} data-qidx="${qIdx}" data-optidx="${optIdx}" class="opt-radio" style="accent-color: var(--primary); width: 16px; height: 16px;">
+                            <strong style="width: 22px; font-family: var(--font-mono);">${opt.optionLabel}.</strong>
+                            <input type="text" class="form-control opt-content-input" value="${escapeHtml(opt.content)}" data-qidx="${qIdx}" data-optidx="${optIdx}" placeholder="Nội dung đáp án ${opt.optionLabel}" required>
+                        </div>
+                    `;
+                });
+
+                qElem.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <strong style="color: var(--primary-dark); font-size: 0.975rem;">Câu ${qIdx + 1}</strong>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <span style="font-size: 0.85rem; color: var(--text-muted);">Điểm:</span>
+                            <input type="number" class="form-control q-score-input" value="${q.score || 1.0}" step="0.5" min="0.5" style="width: 72px; min-height: 32px; padding: 0.25rem 0.5rem;" data-qidx="${qIdx}">
+                            <button type="button" class="btn btn-secondary btn-sm btn-move-up" data-qidx="${qIdx}" ${qIdx === 0 ? "disabled" : ""} title="Chuyển lên">Lên</button>
+                            <button type="button" class="btn btn-secondary btn-sm btn-move-down" data-qidx="${qIdx}" ${qIdx === questionsData.length - 1 ? "disabled" : ""} title="Chuyển xuống">Xuống</button>
+                            <button type="button" class="btn btn-danger btn-sm btn-delete-q" data-qidx="${qIdx}">Xóa</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <textarea class="form-control q-content-input" rows="2" data-qidx="${qIdx}" placeholder="Nhập nội dung câu hỏi..." required>${escapeHtml(q.content)}</textarea>
+                    </div>
+                    <div style="margin-top: 0.75rem;">
+                        ${optionsHtml}
+                    </div>
+                `;
+
+                container.appendChild(qElem);
+            });
+
+            document.querySelectorAll(".q-content-input").forEach(input => {
+                input.addEventListener("input", (e) => {
+                    questionsData[e.target.getAttribute("data-qidx")].content = e.target.value;
+                });
+            });
+
+            document.querySelectorAll(".q-score-input").forEach(input => {
+                input.addEventListener("input", (e) => {
+                    questionsData[e.target.getAttribute("data-qidx")].score = parseFloat(e.target.value) || 1.0;
+                });
+            });
+
+            document.querySelectorAll(".opt-content-input").forEach(input => {
+                input.addEventListener("input", (e) => {
+                    const qIdx = e.target.getAttribute("data-qidx");
+                    const optIdx = e.target.getAttribute("data-optidx");
+                    questionsData[qIdx].options[optIdx].content = e.target.value;
+                });
+            });
+
+            document.querySelectorAll(".opt-radio").forEach(radio => {
+                radio.addEventListener("change", (e) => {
+                    const qIdx = e.target.getAttribute("data-qidx");
+                    const optIdx = parseInt(e.target.getAttribute("data-optidx"), 10);
+                    questionsData[qIdx].options.forEach((o, i) => {
+                        o.correct = (i === optIdx);
+                    });
+                });
+            });
+
+            document.querySelectorAll(".btn-move-up").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    const idx = parseInt(e.currentTarget.getAttribute("data-qidx"), 10);
+                    if (idx > 0) {
+                        [questionsData[idx - 1], questionsData[idx]] = [questionsData[idx], questionsData[idx - 1]];
+                        renderQuestions();
+                    }
+                });
+            });
+
+            document.querySelectorAll(".btn-move-down").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    const idx = parseInt(e.currentTarget.getAttribute("data-qidx"), 10);
+                    if (idx < questionsData.length - 1) {
+                        [questionsData[idx], questionsData[idx + 1]] = [questionsData[idx + 1], questionsData[idx]];
+                        renderQuestions();
+                    }
+                });
+            });
+
+            document.querySelectorAll(".btn-delete-q").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    const qIdx = parseInt(e.currentTarget.getAttribute("data-qidx"), 10);
+                    questionsData.splice(qIdx, 1);
+                    renderQuestions();
+                });
+            });
+        }
+
+        async function saveExam(status) {
+            if (questionsData.length === 0) {
+                showToast("Đề thi phải có ít nhất một câu hỏi.", "warning");
+                return;
+            }
+
+            const title = document.getElementById("examTitle").value.trim();
+            if (!title) {
+                showToast("Vui lòng nhập tiêu đề đề thi.", "warning");
+                return;
+            }
+
+            const payload = {
+                classId: parseInt(classId, 10),
+                title: title,
+                description: document.getElementById("examDesc").value.trim(),
+                durationMinutes: parseInt(document.getElementById("durationMinutes").value, 10),
+                startTime: new Date(document.getElementById("startTime").value).toISOString(),
+                endTime: new Date(document.getElementById("endTime").value).toISOString(),
+                shuffleQuestions: document.getElementById("shuffleQuestions").checked,
+                shuffleOptions: document.getElementById("shuffleOptions").checked,
+                showScoreImmediately: document.getElementById("showScoreImmediately").checked,
+                enableProctoring: document.getElementById("enableProctoring").checked,
+                maxViolations: parseInt(document.getElementById("maxViolations").value, 10),
+                status: status,
+                questions: questionsData
+            };
+
+            const btnPublish = document.getElementById("btn-publish-exam");
+            btnPublish.disabled = true;
+            btnPublish.textContent = "Đang lưu đề thi...";
+
+            try {
+                await createExam(payload);
+                showToast("Tạo đề thi thành công!", "success");
+                setTimeout(() => {
+                    window.location.href = `/pages/class-detail.html?id=${classId}`;
+                }, 1200);
+            } catch (err) {
+                showToast("Không thể lưu đề thi: " + err.message, "error");
+                btnPublish.disabled = false;
+                btnPublish.textContent = "Xác nhận tạo đề thi";
+            }
+        }
+
+        function toDatetimeLocal(d) {
+            const pad = (n) => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        init();
+    </script>
+</body>
+</html>
