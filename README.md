@@ -8,9 +8,9 @@
 
 | STT | Họ và Tên | MSSV | Email | Đóng góp |
 |-----|-----------|------|-------|----------|
-| 1 | Khương Việt Anh | B23DCCN023 | *(điền email)* | Phụ trách quản lý lớp học (Mã/QR Code), diễn đàn lớp học, giao tiếp thời gian thực qua WebSocket/STOMP, chat 1-1, thông báo, quản lý tệp tin và bài tập tự luận |
-| 2 | Nguyễn Chí Hùng | B23DCCN359 | *(điền email)* | Phụ trách ngân hàng câu hỏi (EXAM/PRACTICE, import `.docx`/`.pdf`), thi trắc nghiệm trực tuyến, giám sát thi, thống kê (biểu đồ, xuất CSV) và chấm code trực tuyến qua SSE |
-| 3 | Trần Phương Nga | B23DCCN594 | *(điền email)* | Phụ trách kiến trúc hệ thống, hạ tầng, xác thực (JWT + Refresh Token xoay vòng), bảo mật (Rate Limiting, Single-Session), quản lý tài khoản, phân quyền và triển khai hệ thống |
+| 1 | Khương Việt Anh | B23DCCN023 | khuongvietanh1234@gmail.com | Phụ trách quản lý lớp học (Mã/QR Code), diễn đàn lớp học, giao tiếp thời gian thực qua WebSocket/STOMP, chat 1-1, thông báo, quản lý tệp tin và bài tập tự luận |
+| 2 | Nguyễn Chí Hùng | B23DCCN359 | hung030105@gmail.com | Phụ trách ngân hàng câu hỏi (EXAM/PRACTICE, import `.docx`/`.pdf`), thi trắc nghiệm trực tuyến, giám sát thi, thống kê (biểu đồ, xuất CSV) và chấm code trực tuyến qua SSE |
+| 3 | Trần Phương Nga | B23DCCN594 | tranphuongnga2605@gmail.com | Phụ trách kiến trúc hệ thống, hạ tầng, xác thực (JWT + Refresh Token xoay vòng), bảo mật (Rate Limiting, Single-Session), quản lý tài khoản, phân quyền và triển khai hệ thống |
 
 - **Giảng viên hướng dẫn:** TS. Nguyễn Quốc Huy  
 - **Nhóm học phần:** 08 — **Nhóm bài tập lớn:** 18  
@@ -36,11 +36,6 @@ Client (Web GUI: HTML5/JS/Monaco IDE)
    └── WebSocket / STOMP (/ws) ───────────┘                                          └──▶ ProcessBuilder Sandbox
 ```
 
-**Sơ đồ hệ thống:**
-
-![System Diagram](./statics/diagram.png)
-
----
 
 ## ⚙️ CÔNG NGHỆ SỬ DỤNG
 
